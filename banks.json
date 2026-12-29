@@ -1,9 +1,10 @@
 {
-  "schemaVersion": "2.0",
+  "schemaVersion": "2.3",
+  "crateName": "FACTORY V2.3",
   "clock": {
     "wsUrl": "ws://localhost:8090",
     "phaseOffsetMs": -4,
-    "fallbackBpm": 128.0,
+    "fallbackBpm": 127.0,
     "scenePreCommitMs": 35
   },
   "state": {
@@ -1304,6 +1305,214 @@
           { "step": 13, "degree": 0, "oct": 1, "accent": true,  "slide": false, "tier": 2 },
           { "step": 14, "degree": 3, "oct": 1, "accent": true,  "slide": true,  "tier": 1 },
           { "step": 15, "degree": 0, "oct": 1, "accent": true,  "slide": true,  "tier": 1 }
+        ]
+      }
+    ]
+  },
+  "hydra": {
+    "lowerChannel": 3,
+    "upperChannel": 4,
+    "baseNote": 48,
+    "state": {
+      "enabled": true,
+      "coupledToDjs": false,
+      "upperHandsFree": false,
+      "active": { "role": "back", "bankId": "hy_dub_pulse_01", "energy": "drive" },
+      "queued": { "role": "back", "bankId": "hy_breath_pad_02", "energy": "heavy", "commitAt": "next_phrase" },
+      "macros": {
+        "waveScan": 0.36,
+        "mutantGrit": 0.28,
+        "cloudSpace": 0.42,
+        "phazBite": 0.30,
+        "mode": "spring"
+      }
+    },
+    "macroBindings": {
+      "waveScan":   [{ "cc": 16, "min": 0, "max": 127, "label": "Macro 1 WaveScan/Cut" }, { "cc": 20, "min": 14, "max": 108, "label": "Macro 5 Filter 2" }],
+      "mutantGrit": [{ "cc": 17, "min": 0, "max": 127, "label": "Macro 2 Mutant FM" },    { "cc": 21, "min": 0,  "max": 112, "label": "Macro 6 Ring/Noise" }],
+      "cloudSpace": [{ "cc": 18, "min": 8, "max": 124, "label": "Macro 3 Env/Cloud Rev" },{ "cc": 22, "min": 18, "max": 104, "label": "Macro 7 Stereo Spread" }],
+      "phazBite":   [{ "cc": 19, "min": 0, "max": 127, "label": "Macro 4 PhazDiff/Dly" }, { "cc": 23, "min": 0,  "max": 110, "label": "Macro 8 Analog Feel" }]
+    },
+    "banks": [
+      {
+        "bankId": "hy_dub_pulse_01",
+        "code": "01",
+        "name": "DUB CHORD PULSE",
+        "subtitle": "Lower Ch3 · Offbeat Inessa Stabs",
+        "role": "back",
+        "barSpan": 2,
+        "macroPreset": { "waveScan": 0.32, "mutantGrit": 0.22, "cloudSpace": 0.44, "phazBite": 0.28 },
+        "steps": [
+          { "step": 2,  "part": "lower", "mode": "chord",   "voices": [0, 1, 2, 3], "vel": 82, "gateSteps": 1.5, "tier": 1 },
+          { "step": 6,  "part": "lower", "mode": "poly_at", "voices": [2, 3],       "pressure": 92, "tier": 2 },
+          { "step": 10, "part": "lower", "mode": "chord",   "voices": [0, 1, 2, 3], "vel": 78, "gateSteps": 1.2, "microOffset": 0.09, "tier": 1 },
+          { "bar": 2, "step": 14, "part": "lower", "mode": "chord", "voices": [1, 2, 3], "oct": 1, "vel": 88, "gateSteps": 2.0, "microOffset": 0.11, "tier": 2 },
+          { "step": 15, "part": "lower", "mode": "poly_at", "voices": [3],          "pressure": 108, "tier": 3 }
+        ]
+      },
+      {
+        "bankId": "hy_breath_pad_02",
+        "code": "02",
+        "name": "POLY-AT BREATH",
+        "subtitle": "Held Inessa Bed + 16th 0xA0 Snarl",
+        "role": "back",
+        "barSpan": 2,
+        "macroPreset": { "waveScan": 0.28, "mutantGrit": 0.34, "cloudSpace": 0.56, "phazBite": 0.24 },
+        "steps": [
+          { "bar": 1, "step": 0, "part": "lower", "mode": "chord", "voices": [0, 1, 2, 3], "vel": 76, "gateSteps": 30.5, "tier": 1 },
+          { "step": 3,  "part": "lower", "mode": "poly_at", "voices": [2, 3], "pressure": 88,  "tier": 1 },
+          { "step": 6,  "part": "lower", "mode": "poly_at", "voices": [1, 3], "pressure": 104, "tier": 1 },
+          { "step": 9,  "part": "lower", "mode": "poly_at", "voices": [2],    "pressure": 78,  "tier": 2 },
+          { "step": 11, "part": "lower", "mode": "poly_at", "voices": [3],    "pressure": 116, "tier": 1 },
+          { "step": 14, "part": "lower", "mode": "poly_at", "voices": [1, 2, 3], "pressure": 98, "tier": 2 },
+          { "step": 15, "part": "lower", "mode": "poly_at", "voices": [3],    "pressure": 122, "tier": 3 }
+        ]
+      },
+      {
+        "bankId": "hy_polydrift_03",
+        "code": "03",
+        "name": "3-OVER-4 DRIFT",
+        "subtitle": "Polyrhythmic Dark-Jazz Plucks",
+        "role": "back",
+        "barSpan": 1,
+        "macroPreset": { "waveScan": 0.38, "mutantGrit": 0.30, "cloudSpace": 0.48, "phazBite": 0.35 },
+        "steps": [
+          { "step": 0,  "part": "lower", "mode": "chord",   "voices": [0, 2],    "vel": 80, "gateSteps": 1.4, "tier": 2 },
+          { "step": 3,  "part": "lower", "mode": "chord",   "voices": [1, 2, 3], "vel": 86, "gateSteps": 1.4, "microOffset": 0.08, "tier": 1 },
+          { "step": 6,  "part": "lower", "mode": "chord",   "voices": [1, 3],    "vel": 82, "gateSteps": 1.4, "tier": 1 },
+          { "step": 9,  "part": "lower", "mode": "chord",   "voices": [0, 2, 3], "vel": 88, "gateSteps": 1.4, "microOffset": 0.08, "tier": 1 },
+          { "step": 12, "part": "lower", "mode": "poly_at", "voices": [2, 3],    "pressure": 106, "tier": 2 },
+          { "step": 15, "part": "lower", "mode": "chord",   "voices": [2, 3],    "oct": 1, "vel": 76, "gateSteps": 1.0, "tier": 3 }
+        ]
+      },
+      {
+        "bankId": "hy_ghost_stab_04",
+        "code": "04",
+        "name": "LATE POCKET STAB",
+        "subtitle": "Dragged +0.13 Micro-Pocket Chords",
+        "role": "back",
+        "barSpan": 2,
+        "macroPreset": { "waveScan": 0.34, "mutantGrit": 0.26, "cloudSpace": 0.38, "phazBite": 0.40 },
+        "steps": [
+          { "step": 4,  "part": "lower", "mode": "chord",   "voices": [1, 2, 3], "vel": 84, "gateSteps": 0.9, "microOffset": 0.13, "tier": 1 },
+          { "bar": 1, "step": 11, "part": "lower", "mode": "chord", "voices": [0, 1, 2, 3], "vel": 90, "gateSteps": 1.6, "microOffset": 0.12, "tier": 1 },
+          { "bar": 2, "step": 13, "part": "lower", "mode": "chord", "voices": [1, 2, 3], "oct": 1, "vel": 92, "gateSteps": 1.8, "microOffset": 0.14, "tier": 2 },
+          { "bar": 2, "step": 14, "part": "lower", "mode": "poly_at", "voices": [2, 3], "pressure": 114, "tier": 2 }
+        ]
+      },
+      {
+        "bankId": "hy_corridor_05",
+        "code": "05",
+        "name": "DARK CORRIDOR",
+        "subtitle": "Sub-10th Drone + Tension Pulse",
+        "role": "back",
+        "barSpan": 1,
+        "macroPreset": { "waveScan": 0.24, "mutantGrit": 0.40, "cloudSpace": 0.62, "phazBite": 0.32 },
+        "steps": [
+          { "step": 0,  "part": "lower", "mode": "chord",   "voices": [0, 1, 3], "vel": 74, "gateSteps": 15.2, "tier": 1 },
+          { "step": 2,  "part": "lower", "mode": "poly_at", "voices": [1, 3], "pressure": 82,  "tier": 1 },
+          { "step": 6,  "part": "lower", "mode": "poly_at", "voices": [3],    "pressure": 106, "tier": 1 },
+          { "step": 10, "part": "lower", "mode": "poly_at", "voices": [1, 3], "pressure": 90,  "tier": 2 },
+          { "step": 14, "part": "lower", "mode": "poly_at", "voices": [3],    "pressure": 118, "tier": 1 }
+        ]
+      },
+      {
+        "bankId": "hy_cathedral_11",
+        "code": "11",
+        "name": "MUTANT CATHEDRAL",
+        "subtitle": "Bi-Timbral Ch3 Pad + Ch4 FM Arp",
+        "role": "lead",
+        "barSpan": 2,
+        "macroPreset": { "waveScan": 0.66, "mutantGrit": 0.62, "cloudSpace": 0.74, "phazBite": 0.58 },
+        "steps": [
+          { "bar": 1, "step": 0, "part": "lower", "mode": "chord", "voices": [0, 1, 2, 3], "vel": 98, "gateSteps": 31.0, "tier": 1 },
+          { "step": 2,  "part": "lower", "mode": "poly_at", "voices": [2, 3], "pressure": 108, "tier": 1 },
+          { "step": 6,  "part": "lower", "mode": "poly_at", "voices": [1, 2, 3], "pressure": 118, "tier": 1 },
+          { "step": 10, "part": "lower", "mode": "poly_at", "voices": [2, 3], "pressure": 110, "tier": 1 },
+          { "step": 14, "part": "lower", "mode": "poly_at", "voices": [1, 2, 3], "pressure": 124, "tier": 1 },
+          { "step": 1,  "part": "upper", "mode": "arp", "voices": [1], "oct": 1, "vel": 92,  "gateSteps": 0.8, "tier": 1 },
+          { "step": 4,  "part": "upper", "mode": "arp", "voices": [2], "oct": 1, "vel": 96,  "gateSteps": 0.8, "tier": 1 },
+          { "step": 7,  "part": "upper", "mode": "arp", "voices": [3], "oct": 1, "vel": 104, "gateSteps": 1.2, "tier": 1 },
+          { "step": 10, "part": "upper", "mode": "arp", "voices": [2], "oct": 1, "vel": 92,  "gateSteps": 0.8, "tier": 2 },
+          { "step": 13, "part": "upper", "mode": "arp", "voices": [3], "oct": 2, "vel": 110, "gateSteps": 1.5, "tier": 1 },
+          { "bar": 2, "step": 15, "part": "upper", "mode": "arp", "voices": [1], "oct": 2, "vel": 102, "gateSteps": 0.8, "tier": 2 }
+        ]
+      },
+      {
+        "bankId": "hy_ribbon_split_12",
+        "code": "12",
+        "name": "RIBBON LIVE SPLIT",
+        "subtitle": "Ch3 Inessa Swell · Ch4 Hands-Free!",
+        "role": "lead",
+        "upperHandsFree": true,
+        "barSpan": 2,
+        "macroPreset": { "waveScan": 0.58, "mutantGrit": 0.48, "cloudSpace": 0.78, "phazBite": 0.46 },
+        "steps": [
+          { "bar": 1, "step": 0, "part": "lower", "mode": "chord", "voices": [0, 1, 2, 3], "vel": 100, "gateSteps": 15.4, "tier": 1 },
+          { "bar": 2, "step": 0, "part": "lower", "mode": "chord", "voices": [0, 1, 2, 3], "vel": 104, "gateSteps": 15.4, "tier": 1 },
+          { "step": 3,  "part": "lower", "mode": "poly_at", "voices": [2, 3], "pressure": 102, "tier": 1 },
+          { "step": 7,  "part": "lower", "mode": "poly_at", "voices": [1, 3], "pressure": 116, "tier": 1 },
+          { "step": 11, "part": "lower", "mode": "poly_at", "voices": [2, 3], "pressure": 112, "tier": 1 },
+          { "step": 15, "part": "lower", "mode": "poly_at", "voices": [1, 2, 3], "pressure": 125, "tier": 1 }
+        ]
+      },
+      {
+        "bankId": "hy_phaz_storm_13",
+        "code": "13",
+        "name": "PHAZDIFF STORM",
+        "subtitle": "Grizzly Syncopated Bi-Timbral Hook",
+        "role": "lead",
+        "barSpan": 1,
+        "macroPreset": { "waveScan": 0.72, "mutantGrit": 0.78, "cloudSpace": 0.58, "phazBite": 0.80 },
+        "steps": [
+          { "step": 0,  "part": "lower", "mode": "chord",   "voices": [0, 1, 2, 3], "vel": 108, "gateSteps": 2.2, "tier": 1 },
+          { "step": 3,  "part": "upper", "mode": "arp",     "voices": [3], "oct": 1, "vel": 104, "gateSteps": 1.2, "tier": 1 },
+          { "step": 6,  "part": "lower", "mode": "chord",   "voices": [1, 2, 3],    "vel": 102, "gateSteps": 1.8, "tier": 1 },
+          { "step": 8,  "part": "upper", "mode": "arp",     "voices": [2], "oct": 1, "vel": 98,  "gateSteps": 1.0, "tier": 2 },
+          { "step": 11, "part": "lower", "mode": "chord",   "voices": [0, 1, 2, 3], "vel": 112, "gateSteps": 2.2, "tier": 1 },
+          { "step": 12, "part": "lower", "mode": "poly_at", "voices": [2, 3],       "pressure": 122, "tier": 1 },
+          { "step": 14, "part": "upper", "mode": "arp",     "voices": [3], "oct": 2, "vel": 114, "gateSteps": 1.5, "tier": 1 }
+        ]
+      },
+      {
+        "bankId": "hy_airlock_14",
+        "code": "14",
+        "name": "AIR-LOCK TENSION",
+        "subtitle": "Accelerating 0xA0 Pressure Waves",
+        "role": "lead",
+        "barSpan": 1,
+        "macroPreset": { "waveScan": 0.62, "mutantGrit": 0.70, "cloudSpace": 0.68, "phazBite": 0.74 },
+        "steps": [
+          { "step": 0,  "part": "lower", "mode": "chord",   "voices": [0, 1, 2, 3], "vel": 96, "gateSteps": 15.5, "tier": 1 },
+          { "step": 2,  "part": "lower", "mode": "poly_at", "voices": [2],       "pressure": 76,  "tier": 1 },
+          { "step": 4,  "part": "lower", "mode": "poly_at", "voices": [3],       "pressure": 88,  "tier": 1 },
+          { "step": 6,  "part": "lower", "mode": "poly_at", "voices": [2, 3],    "pressure": 98,  "tier": 1 },
+          { "step": 8,  "part": "lower", "mode": "poly_at", "voices": [1, 2],    "pressure": 106, "tier": 1 },
+          { "step": 10, "part": "lower", "mode": "poly_at", "voices": [2, 3],    "pressure": 114, "tier": 1 },
+          { "step": 12, "part": "lower", "mode": "poly_at", "voices": [1, 2, 3], "pressure": 120, "tier": 1 },
+          { "step": 14, "part": "lower", "mode": "poly_at", "voices": [0, 1, 2, 3], "pressure": 127, "tier": 1 },
+          { "step": 15, "part": "upper", "mode": "arp",     "voices": [3], "oct": 2, "vel": 116, "gateSteps": 1.0, "tier": 2 }
+        ]
+      },
+      {
+        "bankId": "hy_climax_15",
+        "code": "15",
+        "name": "HYDRA ANTHEM",
+        "subtitle": "16-Voice Full Spectrum Climax",
+        "role": "lead",
+        "barSpan": 2,
+        "macroPreset": { "waveScan": 0.84, "mutantGrit": 0.80, "cloudSpace": 0.82, "phazBite": 0.76 },
+        "steps": [
+          { "bar": 1, "step": 0, "part": "lower", "mode": "chord", "voices": [0, 1, 2, 3], "vel": 114, "gateSteps": 15.5, "tier": 1 },
+          { "bar": 2, "step": 0, "part": "lower", "mode": "chord", "voices": [0, 1, 2, 3], "vel": 118, "gateSteps": 15.5, "tier": 1 },
+          { "step": 0,  "part": "upper", "mode": "arp", "voices": [0, 3], "oct": 1, "vel": 108, "gateSteps": 1.5, "tier": 1 },
+          { "step": 3,  "part": "upper", "mode": "arp", "voices": [2],    "oct": 1, "vel": 104, "gateSteps": 1.2, "tier": 1 },
+          { "step": 6,  "part": "upper", "mode": "arp", "voices": [3],    "oct": 1, "vel": 112, "gateSteps": 1.5, "tier": 1 },
+          { "step": 7,  "part": "lower", "mode": "poly_at", "voices": [1, 2, 3], "pressure": 124, "tier": 1 },
+          { "step": 9,  "part": "upper", "mode": "arp", "voices": [1],    "oct": 2, "vel": 106, "gateSteps": 1.2, "tier": 2 },
+          { "step": 12, "part": "upper", "mode": "arp", "voices": [2, 3], "oct": 1, "vel": 114, "gateSteps": 1.5, "tier": 1 },
+          { "step": 14, "part": "upper", "mode": "arp", "voices": [3],    "oct": 2, "vel": 120, "gateSteps": 1.8, "tier": 1 },
+          { "step": 15, "part": "lower", "mode": "poly_at", "voices": [0, 1, 2, 3], "pressure": 127, "tier": 1 }
         ]
       }
     ]

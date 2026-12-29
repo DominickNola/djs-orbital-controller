@@ -1,6 +1,7 @@
 import { OrbitalStateMachine, INESSA_DEMO_CHORDS } from './state-machine.js';
 import { DjsMidiEngine } from './djs-midi-engine.js';
 import { ProlinkPllClock } from './clock-pll.js';
+import { OrbitalScoreRunner } from './score-runner.js';
 
 const CX = 340;
 const CY = 246;
@@ -54,12 +55,21 @@ async function boot() {
           ? '#f06565'
           : tone === 'acid'
           ? '#f7de59'
+          : tone === 'hydra'
+          ? '#c7a8ff'
           : '#f6b352';
     }
   });
 
+  let renderScoreStrip = () => {};
+  const scoreRunner = new OrbitalScoreRunner(sm, {
+    onChange() {
+      renderScoreStrip();
+    }
+  });
+
   let latestTelemetry = {
-    bpm: contract.clock?.fallbackBpm || 128,
+    bpm: contract.clock?.fallbackBpm || 127,
     playing: true,
     linkConnected: false,
     phaseOffsetMs: contract.clock?.phaseOffsetMs ?? -4,
@@ -73,7 +83,7 @@ async function boot() {
 
   const clock = new ProlinkPllClock({
     wsUrl: contract.clock?.wsUrl || 'ws://localhost:8090',
-    bpm: contract.clock?.fallbackBpm || 128,
+    bpm: contract.clock?.fallbackBpm || 127,
     phaseOffsetMs: contract.clock?.phaseOffsetMs ?? -4,
     scenePreCommitMs: contract.clock?.scenePreCommitMs ?? 35,
 
@@ -86,12 +96,24 @@ async function boot() {
     },
 
     onBarBoundary({ enteringPhraseBar, downbeatPerfMs }) {
+      if (scoreRunner.running) {
+        scoreRunner.onBarDownbeat();
+        const curBank = sm.getActiveBank();
+        if (curBank) midi.sendSceneSelect(curBank.djsScene, downbeatPerfMs);
+        midi.sendCCBatch(sm.computeMacroCCPackets(), downbeatPerfMs);
+        midi.sendTb03CCBatch(sm.computeTb03MacroCCPackets(), downbeatPerfMs);
+        midi.sendHydraCCBatch(sm.computeHydraMacroCCPackets(), downbeatPerfMs);
+        return;
+      }
+
       const snap = sm.getSnapshot();
       const wrappedToPhraseStart = enteringPhraseBar === snap.active.phraseStartBar;
       const nextBarPolicy =
-        snap.queued?.commitAt === 'next_bar' || snap.tb03.queued?.commitAt === 'next_bar';
+        snap.queued?.commitAt === 'next_bar' ||
+        snap.tb03.queued?.commitAt === 'next_bar' ||
+        snap.hydra.queued?.commitAt === 'next_bar';
 
-      if ((snap.queued || snap.tb03.queued) && (nextBarPolicy || wrappedToPhraseStart)) {
+      if ((snap.queued || snap.tb03.queued || snap.hydra.queued) && (nextBarPolicy || wrappedToPhraseStart)) {
         const result = sm.promoteQueued();
         if (result.djsPromoted && result.djsScene !== null) {
           midi.sendSceneSelect(result.djsScene, downbeatPerfMs);
@@ -100,11 +122,22 @@ async function boot() {
         if (result.tbPromoted) {
           midi.sendTb03CCBatch(sm.computeTb03MacroCCPackets(), downbeatPerfMs);
         }
+        if (result.hydraPromoted) {
+          midi.sendHydraCCBatch(sm.computeHydraMacroCCPackets(), downbeatPerfMs);
+        }
       }
     },
 
     onStep({ stepInBar, phraseBar, absBeat, targetPerfMs, stepDurMs }) {
-      // 1. Fire 16-Channel DJS-1000 Phrase Events (with Loopmasters sub-step microOffset nuance)
+      scoreRunner.onStepTick({ stepInBar, absBeat });
+
+      // Optional AI-Only 1-Sample Stereo Ghost Ping-Pong (CC 10 Pan + CC 21 Sample Start)
+      const stepScoreCCs = sm.computeScoreStepCCPackets(stepInBar);
+      if (stepScoreCCs.length > 0) {
+        midi.sendCCBatch(stepScoreCCs, targetPerfMs);
+      }
+
+      // 1. Fire 16-Channel DJS-1000 Phrase Events (with Loopmasters microOffset & Groove Gravity)
       const djsEvents = sm.computeStepEvents(stepInBar, phraseBar, absBeat);
       for (const ev of djsEvents) {
         const microMs = (ev.microOffset || 0) * stepDurMs;
@@ -128,7 +161,7 @@ async function boot() {
         }
       }
 
-      // 2. Fire Monophonic Roland TB-03 Acid Event (in sub-ms lockstep on same clock!)
+      // 2. Fire Monophonic Roland TB-03 Acid Event (Ch 2)
       const tbEv = sm.computeTb03StepEvent(stepInBar, phraseBar, absBeat, stepDurMs);
       if (tbEv) {
         const tbMicroMs = (tbEv.microOffset || 0) * stepDurMs;
@@ -141,11 +174,19 @@ async function boot() {
           durationMs: tbEv.durationMs
         });
       }
+
+      // 3. Fire Bi-Timbral ASM Hydrasynth Deluxe Events (Ch 3 LOWER + Ch 4 UPPER + 0xA0 Poly-Aftertouch!)
+      const hydraEvents = sm.computeHydraStepEvents(stepInBar, phraseBar, absBeat, stepDurMs);
+      for (const hyEv of hydraEvents) {
+        const hyMicroMs = (hyEv.microOffset || 0) * stepDurMs;
+        midi.sendHydraEvent(hyEv, targetPerfMs + hyMicroMs);
+      }
     },
 
     onTelemetry(t) {
       latestTelemetry = t;
       renderTelemetry();
+      if (scoreRunner.running) renderScoreStrip();
     }
   });
 
@@ -167,6 +208,7 @@ async function boot() {
             tonicName: k.tonicName,
             mode: k.mode,
             voicingPcs,
+            voicingMidi: barSlot?.voicingMidi || null,
             label: `${k.tonicName}${k.mode === 'minor' ? 'm' : ''} ${barSlot?.roman || ''}`.trim()
           });
         }
@@ -186,23 +228,27 @@ async function boot() {
           document.getElementById('dot-crate-bus').className = 'status-dot dot-green';
           crateBus.postMessage({
             kind: 'ORBITAL_READY',
-            schemaVersion: '2.2',
+            schemaVersion: '2.3',
             activeCrate: sm.getSnapshot().crateName
           });
         } else if (msg?.kind === 'LOAD_CRATE' && msg.crate) {
           const res = sm.loadCrate(msg.crate);
           document.getElementById('dot-crate-bus').className = res.ok ? 'status-dot dot-green' : 'status-dot';
           crateBus.postMessage({ kind: 'CRATE_LOADED', ...res });
+        } else if (msg?.kind === 'LOAD_SCORE' && msg.score) {
+          const res = scoreRunner.loadScore(msg.score);
+          crateBus.postMessage({ kind: 'SCORE_LOADED', ...res });
         }
       };
-      crateBus.postMessage({ kind: 'ORBITAL_READY', schemaVersion: '2.2', activeCrate: sm.getSnapshot().crateName });
+      crateBus.postMessage({ kind: 'ORBITAL_READY', schemaVersion: '2.3', activeCrate: sm.getSnapshot().crateName });
     } catch {}
   }
 
-  // ==================== DECK FLIP TABS & TB-03 HEADER CONTROLS ====================
+  // ==================== 3-WAY DECK FLIP TABS & HARDWARE HEADER CONTROLS ====================
   const chassisEl = document.getElementById('chassis');
   const tabDjs = document.getElementById('tab-deck-djs');
   const tabTb03 = document.getElementById('tab-deck-tb03');
+  const tabHydra = document.getElementById('tab-deck-hydra');
 
   tabDjs.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -212,11 +258,27 @@ async function boot() {
     e.preventDefault();
     sm.setViewDeck('tb03');
   });
+  tabHydra.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sm.setViewDeck('hydra');
+  });
 
   document.getElementById('btn-tb03-enable').addEventListener('click', () => {
     const next = !sm.getSnapshot().tb03.enabled;
     sm.setTb03Enabled(next);
     if (!next) midi.silenceTb03();
+  });
+
+  document.getElementById('btn-hydra-enable').addEventListener('click', () => {
+    const next = !sm.getSnapshot().hydra.enabled;
+    sm.setHydraEnabled(next);
+    if (!next) midi.silenceHydra();
+  });
+
+  document.getElementById('btn-hydra-handsfree').addEventListener('click', () => {
+    const next = !sm.getSnapshot().hydra.upperHandsFree;
+    sm.setHydraUpperHandsFree(next);
+    if (next) midi.silenceHydra();
   });
 
   document.getElementById('btn-tb03-couple').addEventListener('click', () => {
@@ -257,8 +319,9 @@ async function boot() {
   }
 
   // 16-Segment Radial Ring:
-  // - In DJS mode: displays 16 phrase bars
-  // - In TB-03 mode: displays & toggles 16-step Accent / Slide / Mute expression pips!
+  // - DJS mode: 16 phrase bars
+  // - TB-03 mode: 16-step Accent / Slide / Mute pips
+  // - HYDRA mode: 16-step 0xA0 Poly-Aftertouch / Chord Stab / Mute pips
   const radialGroup = document.getElementById('radial-bar-segments');
   const radialSegs = [];
   for (let i = 0; i < 16; i++) {
@@ -268,10 +331,12 @@ async function boot() {
     seg.setAttribute('d', describeAnnularSector(CX, CY, 114, 138, segStart, segEnd));
     seg.setAttribute('class', 'radial-seg');
     seg.addEventListener('pointerdown', (ev) => {
-      if (sm.getSnapshot().viewDeck !== 'tb03') return;
+      const deck = sm.getSnapshot().viewDeck;
+      if (deck === 'djs') return;
       ev.preventDefault();
       ev.stopPropagation();
-      sm.cycleTb03StepMod(i);
+      if (deck === 'tb03') sm.cycleTb03StepMod(i);
+      else if (deck === 'hydra') sm.cycleHydraStepMod(i);
     });
     radialGroup.appendChild(seg);
     radialSegs.push(seg);
@@ -312,12 +377,18 @@ async function boot() {
     const botY = polarToCartesian(CX, CY, R_MACRO, side === 'left' ? LEFT_MIN_DEG : RIGHT_MIN_DEG).y;
 
     const getKeyAndDefault = () => {
-      const isTb = sm.getSnapshot().viewDeck === 'tb03';
-      if (side === 'left') return isTb ? { key: 'rubberScream', def: 0.36 } : { key: 'pocketAir', def: 0.48 };
-      return isTb ? { key: 'tightEcho', def: 0.28 } : { key: 'darkBite', def: 0.50 };
+      const deck = sm.getSnapshot().viewDeck;
+      if (deck === 'tb03') {
+        return side === 'left' ? { key: 'rubberScream', def: 0.36 } : { key: 'tightEcho', def: 0.28 };
+      }
+      if (deck === 'hydra') {
+        return side === 'left' ? { key: 'cloudSpace', def: 0.42 } : { key: 'phazBite', def: 0.30 };
+      }
+      return side === 'left' ? { key: 'pocketAir', def: 0.48 } : { key: 'darkBite', def: 0.50 };
     };
 
     const updateFromEvent = (ev) => {
+      scoreRunner.notifyHumanTouch(sm.getSnapshot().viewDeck);
       const pt = clientToSvgPoint(ev.clientX, ev.clientY);
       let norm = 1 - Math.max(0, Math.min(1, (pt.y - topY) / (botY - topY)));
       const { key } = getKeyAndDefault();
@@ -330,6 +401,7 @@ async function boot() {
       const now = Date.now();
       const { key, def } = getKeyAndDefault();
       if (now - lastTapMs < 280) {
+        scoreRunner.notifyHumanTouch(sm.getSnapshot().viewDeck);
         sm.setMacro(key, def);
         lastTapMs = 0;
         return;
@@ -348,16 +420,22 @@ async function boot() {
   bindDeckAwareArc(document.getElementById('arc-right-hit'), 'right');
 
   // Core X-Y Vector Pad:
-  // - DJS mode: X = Swing (50%..68%), Y = Warp (CC 21/23/61)
-  // - TB-03 mode: X = Cutoff (CC 74), Y = Resonance (CC 71)
+  // - DJS mode:   X = Swing (50%..68%),         Y = Warp (CC 21/23/61)
+  // - TB-03 mode: X = Cutoff (CC 74),           Y = Resonance (CC 71)
+  // - HYDRA mode: X = Macro 1 WaveScan (CC 16), Y = Macro 2 Mutant FM (CC 17)
   const corePad = document.getElementById('core-xy-pad');
   const updateCoreXY = (ev) => {
+    const deck = sm.getSnapshot().viewDeck;
+    scoreRunner.notifyHumanTouch(deck);
     const pt = clientToSvgPoint(ev.clientX, ev.clientY);
     const normX = Math.max(0, Math.min(1, ((pt.x - CX) / 78 + 1) * 0.5));
     const normY = Math.max(0, Math.min(1, ((CY - pt.y) / 78 + 1) * 0.5));
-    if (sm.getSnapshot().viewDeck === 'tb03') {
+    if (deck === 'tb03') {
       sm.setMacro('cutoff', normX);
       sm.setMacro('resonance', normY);
+    } else if (deck === 'hydra') {
+      sm.setMacro('waveScan', normX);
+      sm.setMacro('mutantGrit', normY);
     } else {
       sm.setMacro('swing', 0.5 + normX * 0.18);
       sm.setMacro('warp', normY);
@@ -386,7 +464,12 @@ async function boot() {
     ev.preventDefault();
     ev.stopPropagation();
     const snap = sm.getSnapshot();
-    const cur = snap.viewDeck === 'tb03' ? snap.tb03.macros.mode : snap.macros.mode;
+    const cur =
+      snap.viewDeck === 'tb03'
+        ? snap.tb03.macros.mode
+        : snap.viewDeck === 'hydra'
+        ? snap.hydra.macros.mode
+        : snap.macros.mode;
     sm.setMacroMode(cur === 'spring' ? 'latch' : 'spring');
   });
 
@@ -404,31 +487,59 @@ async function boot() {
     leadListEl.innerHTML = '';
     bankButtons.clear();
 
-    const list = deck === 'tb03' ? sm.contract.tb03?.banks || [] : sm.contract.banks;
-    document.getElementById('wing-back-title').textContent = deck === 'tb03' ? 'BACK ACID' : 'BACK BANKS';
+    const list =
+      deck === 'tb03'
+        ? sm.contract.tb03?.banks || []
+        : deck === 'hydra'
+        ? sm.contract.hydra?.banks || []
+        : sm.contract.banks;
+
+    document.getElementById('wing-back-title').textContent =
+      deck === 'tb03' ? 'BACK ACID' : deck === 'hydra' ? 'BACK HYDRA' : 'BACK BANKS';
     document.getElementById('wing-back-sub').textContent =
-      deck === 'tb03' ? 'PATTERNS 01–05 · TUCKED POCKET' : 'SCENES 01–05 · ACCOMPANIMENT POCKET';
-    document.getElementById('wing-lead-title').textContent = deck === 'tb03' ? 'LEAD ACID' : 'LEAD TAKEOVER';
+      deck === 'tb03'
+        ? 'PATTERNS 01–05 · TUCKED POCKET'
+        : deck === 'hydra'
+        ? 'CH3 LOWER · INESSA PADS & DUB STABS'
+        : 'SCENES 01–05 · ACCOMPANIMENT POCKET';
+    document.getElementById('wing-lead-title').textContent =
+      deck === 'tb03' ? 'LEAD ACID' : deck === 'hydra' ? 'LEAD HYDRA' : 'LEAD TAKEOVER';
     document.getElementById('wing-lead-sub').textContent =
-      deck === 'tb03' ? 'PATTERNS 11–15 · FULL 303 SCREAM' : 'SCENES 11–15 · FULL KICK & SUB STEMS';
+      deck === 'tb03'
+        ? 'PATTERNS 11–15 · FULL 303 SCREAM'
+        : deck === 'hydra'
+        ? 'CH3+CH4 BI-TIMBRAL · MUTANT + POLY-AT'
+        : 'SCENES 11–15 · FULL KICK & SUB STEMS';
 
     for (const bank of list) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'bank-pad';
       const code = bank.code || String((bank.djsScene ?? 0) + 1).padStart(2, '0');
-      const tag = deck === 'tb03' ? `303 #${code}` : `SCENE ${String((bank.djsScene ?? 0) + 1).padStart(2, '0')}`;
+      const tag =
+        deck === 'tb03'
+          ? `303 #${code}`
+          : deck === 'hydra'
+          ? bank.upperHandsFree
+            ? `HYD #${code} · LIVE KEYS`
+            : `HYD #${code}`
+          : `SCENE ${String((bank.djsScene ?? 0) + 1).padStart(2, '0')}`;
       btn.innerHTML = `
         <span class="bank-pad-top">
           <span>${tag}</span>
           <span>${bank.role.toUpperCase()}</span>
         </span>
         <span class="bank-pad-name">${code} ${bank.name}</span>
-        <span class="bank-pad-sub">${bank.subtitle || ''}</span>
+        <span class="bank-pad-sub">${bank.subtitle || bank.palette || ''}</span>
       `;
       btn.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
-        const res = deck === 'tb03' ? sm.queueTb03Bank(bank.bankId) : sm.queueBank(bank.bankId);
+        const res =
+          deck === 'tb03'
+            ? sm.queueTb03Bank(bank.bankId)
+            : deck === 'hydra'
+            ? sm.queueHydraBank(bank.bankId)
+            : sm.queueBank(bank.bankId);
         if (!res.accepted && res.reason === 'LEAD_LOCKED') {
           const armBtn = document.getElementById('btn-arm-lead');
           armBtn.classList.remove('shake-reject');
@@ -532,6 +643,7 @@ async function boot() {
   btnVacuum.addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
     midi.silenceTb03();
+    midi.silenceHydra();
     sm.triggerVacuum2B(latestTelemetry.absBeat);
   });
 
@@ -563,7 +675,7 @@ async function boot() {
   btnRatchet.addEventListener('pointerup', releaseRatchet);
   btnRatchet.addEventListener('pointercancel', releaseRatchet);
 
-  // ==================== HEADER & FOOTER CONTROLS ====================
+  // ==================== HEADER, SCORE STRIP & FOOTER CONTROLS ====================
   document.getElementById('btn-arm-lead').addEventListener('click', () => {
     sm.setLeadArmed(!sm.getSnapshot().leadArmed);
   });
@@ -606,6 +718,7 @@ async function boot() {
 
   document.getElementById('btn-kill-all').addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
+    scoreRunner.stop();
     sm.clearAllTension();
     midi.killAll();
   });
@@ -635,26 +748,41 @@ async function boot() {
     else midi.cyclePort('tb03');
   });
 
+  document.getElementById('btn-midi-hydra').addEventListener('click', async () => {
+    if (!midi.access) await midi.initWebMidi();
+    else midi.cyclePort('hydra');
+  });
+
   midi.onStatusChange = (st) => {
     const dotDjs = document.getElementById('dot-midi-djs');
     const lblDjs = document.getElementById('label-midi-djs');
     const dotTb = document.getElementById('dot-midi-tb03');
     const lblTb = document.getElementById('label-midi-tb03');
+    const dotHy = document.getElementById('dot-midi-hydra');
+    const lblHy = document.getElementById('label-midi-hydra');
 
     if (st.selectedPortName) {
       dotDjs.className = 'status-dot dot-green';
-      lblDjs.textContent = `DJS: ${st.selectedPortName.slice(0, 12).toUpperCase()}`;
+      lblDjs.textContent = `DJS: ${st.selectedPortName.slice(0, 11).toUpperCase()}`;
     } else {
       dotDjs.className = 'status-dot';
-      lblDjs.textContent = st.webMidiSupported ? 'DJS MIDI' : 'DJS: NO WEBMIDI';
+      lblDjs.textContent = st.webMidiSupported ? 'DJS MIDI' : 'DJS: NO MIDI';
     }
 
     if (st.selectedTb03PortName) {
       dotTb.className = 'status-dot dot-green';
-      lblTb.textContent = `303: ${st.selectedTb03PortName.slice(0, 12).toUpperCase()}`;
+      lblTb.textContent = `303: ${st.selectedTb03PortName.slice(0, 11).toUpperCase()}`;
     } else {
       dotTb.className = 'status-dot';
-      lblTb.textContent = st.webMidiSupported ? 'TB-03 MIDI' : '303: NO WEBMIDI';
+      lblTb.textContent = st.webMidiSupported ? 'TB-03 MIDI' : '303: NO MIDI';
+    }
+
+    if (st.selectedHydraPortName) {
+      dotHy.className = 'status-dot dot-green';
+      lblHy.textContent = `HYD: ${st.selectedHydraPortName.slice(0, 11).toUpperCase()}`;
+    } else {
+      dotHy.className = 'status-dot';
+      lblHy.textContent = st.webMidiSupported ? 'HYDRA MIDI' : 'HYD: NO MIDI';
     }
   };
 
@@ -669,14 +797,129 @@ async function boot() {
     sm.applyInessaHarmony(INESSA_DEMO_CHORDS[demoChordIdx]);
   });
 
-  // Crate File Picker & Drag-and-Drop JSON Receiver
+  // ==================== COLLAPSIBLE TRACK SCORE RUNNER & MP4 CUE EXPORT ====================
+  const scoreStripEl = document.getElementById('score-strip');
+  const btnToggleScore = document.getElementById('btn-toggle-score');
+  const scoreChaptersEl = document.getElementById('score-chapters');
+  const inputScoreFile = document.getElementById('input-score-file');
+  let renderedScoreId = null;
+  let chapterButtons = [];
+
+  function setScoreStripOpen(open) {
+    scoreStripEl.hidden = !open;
+    chassisEl.classList.toggle('has-score-strip', open);
+    btnToggleScore.setAttribute('aria-expanded', String(open));
+    renderScoreStrip();
+  }
+
+  btnToggleScore.addEventListener('click', () => {
+    setScoreStripOpen(scoreStripEl.hidden);
+  });
+
+  function rebuildScoreChapters() {
+    renderedScoreId = scoreRunner.score.scoreId || scoreRunner.score.title;
+    scoreChaptersEl.innerHTML = '';
+    chapterButtons = [];
+    scoreRunner.score.chapters.forEach((ch, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chapter-pill';
+      const len = ch.endBar - ch.startBar + 1;
+      btn.textContent = `${ch.code}. ${ch.name} (${len}B)`;
+      btn.addEventListener('click', () => {
+        if (!scoreRunner.running) {
+          clock.setBpm(scoreRunner.score.bpm || 127);
+          clock.resyncToBarOne();
+          clock.setPlaying(true);
+        }
+        scoreRunner.jumpToChapter(idx);
+      });
+      scoreChaptersEl.appendChild(btn);
+      chapterButtons.push(btn);
+    });
+  }
+
+  document.getElementById('btn-score-run').addEventListener('click', () => {
+    if (scoreRunner.running) {
+      scoreRunner.stop();
+      midi.killAll();
+    } else {
+      clock.setBpm(scoreRunner.score.bpm || 127);
+      clock.resyncToBarOne();
+      clock.setPlaying(true);
+      scoreRunner.start(0);
+      const curBank = sm.getActiveBank();
+      if (curBank) midi.sendSceneSelect(curBank.djsScene);
+      midi.sendCCBatch(sm.computeMacroCCPackets());
+      midi.sendTb03CCBatch(sm.computeTb03MacroCCPackets());
+      midi.sendHydraCCBatch(sm.computeHydraMacroCCPackets());
+    }
+  });
+
+  document.getElementById('btn-score-hold').addEventListener('click', () => {
+    scoreRunner.setHoldChapter(!scoreRunner.holdChapter);
+  });
+
+  document.getElementById('btn-score-load').addEventListener('click', () => {
+    inputScoreFile.value = '';
+    inputScoreFile.click();
+  });
+
+  document.getElementById('btn-score-cues').addEventListener('click', () => {
+    const cues = scoreRunner.generateProlinkCueSheet();
+    const blob = new Blob([JSON.stringify(cues, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${cues.scoreId || 'orbital-track'}.prolink-cues.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  renderScoreStrip = () => {
+    const st = scoreRunner.getStatus();
+    if (renderedScoreId !== (scoreRunner.score.scoreId || scoreRunner.score.title)) {
+      rebuildScoreChapters();
+    }
+    const dotScore = document.getElementById('dot-score-active');
+    dotScore.className = st.running ? 'status-dot dot-green' : 'status-dot';
+    document.getElementById('label-score-toggle').textContent = st.running
+      ? `SCORE: ${st.chapter.code} ${String(st.scoreBar).padStart(3, '0')}/${st.totalBars}`
+      : `SCORE ${scoreStripEl.hidden ? '▾' : '▴'}`;
+
+    const runBtn = document.getElementById('btn-score-run');
+    runBtn.textContent = st.running ? '■ STOP SCORE' : '▶ RUN SCORE';
+    runBtn.classList.toggle('is-running', st.running);
+
+    const holdBtn = document.getElementById('btn-score-hold');
+    holdBtn.textContent = st.holdChapter ? 'HOLD: ON' : 'HOLD: OFF';
+    holdBtn.classList.toggle('is-held', st.holdChapter);
+
+    document.getElementById('score-title-label').textContent = st.title;
+    document.getElementById('score-time-label').textContent =
+      `BAR ${String(st.scoreBar).padStart(3, '0')}/${st.totalBars} · ${st.elapsedTimecode}`;
+
+    chapterButtons.forEach((btn, idx) => {
+      btn.classList.toggle('is-active', st.running && st.activeChapterIdx === idx);
+      btn.classList.toggle('is-queued', st.queuedChapterIdx === idx);
+    });
+  };
+
+  // Crate & Score File Picker + Smart Drag-and-Drop JSON Receiver
   const inputCrateFile = document.getElementById('input-crate-file');
-  async function ingestCrateFile(file) {
+  async function ingestJsonFile(file) {
     if (!file) return;
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      sm.loadCrate(parsed);
+      if (Array.isArray(parsed.chapters)) {
+        scoreRunner.loadScore(parsed);
+        setScoreStripOpen(true);
+      } else {
+        sm.loadCrate(parsed);
+      }
     } catch {}
   }
 
@@ -684,7 +927,8 @@ async function boot() {
     inputCrateFile.value = '';
     inputCrateFile.click();
   });
-  inputCrateFile.addEventListener('change', () => ingestCrateFile(inputCrateFile.files?.[0]));
+  inputCrateFile.addEventListener('change', () => ingestJsonFile(inputCrateFile.files?.[0]));
+  inputScoreFile.addEventListener('change', () => ingestJsonFile(inputScoreFile.files?.[0]));
 
   window.addEventListener('dragover', (ev) => {
     ev.preventDefault();
@@ -694,49 +938,64 @@ async function boot() {
   window.addEventListener('drop', (ev) => {
     ev.preventDefault();
     chassisEl.classList.remove('is-drop-target');
-    ingestCrateFile(ev.dataTransfer?.files?.[0]);
+    ingestJsonFile(ev.dataTransfer?.files?.[0]);
   });
 
   // ==================== REACTIVE RENDER LOOP ====================
   function renderState() {
     const snap = sm.getSnapshot();
-    const isTb = snap.viewDeck === 'tb03';
+    const deck = snap.viewDeck;
+    const isTb = deck === 'tb03';
+    const isHy = deck === 'hydra';
 
-    chassisEl.dataset.deck = snap.viewDeck;
-    tabDjs.classList.toggle('is-selected', !isTb);
-    tabDjs.setAttribute('aria-selected', String(!isTb));
+    chassisEl.dataset.deck = deck;
+    tabDjs.classList.toggle('is-selected', deck === 'djs');
+    tabDjs.setAttribute('aria-selected', String(deck === 'djs'));
     tabTb03.classList.toggle('is-selected', isTb);
     tabTb03.setAttribute('aria-selected', String(isTb));
+    tabHydra.classList.toggle('is-selected', isHy);
+    tabHydra.setAttribute('aria-selected', String(isHy));
     document.getElementById('label-crate-name').textContent = `CRATE: ${snap.crateName}`;
 
-    if (renderedDeck !== snap.viewDeck || renderedRevision !== snap.crateRevision) {
-      rebuildWingButtons(snap.viewDeck, snap.crateRevision);
+    if (renderedDeck !== deck || renderedRevision !== snap.crateRevision) {
+      rebuildWingButtons(deck, snap.crateRevision);
     }
 
-    // Push deduplicated CCs to both DJS-1000 and TB-03
+    // Push deduplicated CCs across all 3 hardware machines (DJS-1000 + TB-03 + Hydrasynth Deluxe)
     clock.setPhraseWindow(snap.active.phraseStartBar, snap.active.phraseEndBar);
     clock.setSwing(snap.macros.swing);
     midi.sendCCBatch(sm.computeMacroCCPackets());
     midi.sendTb03CCBatch(sm.computeTb03MacroCCPackets());
+    midi.sendHydraCCBatch(sm.computeHydraMacroCCPackets());
 
-    // Persistent TB-03 Status Pills
+    // Persistent TB-03 & Hydrasynth Status Pills
     const tbBtn = document.getElementById('btn-tb03-enable');
     const tbDot = document.getElementById('dot-tb03-active');
     tbBtn.classList.toggle('pill-acid', snap.tb03.enabled);
     tbDot.classList.toggle('dot-acid', snap.tb03.enabled);
     document.getElementById('label-tb03-enable').textContent = snap.tb03.enabled ? '303: ON' : '303: MUTE';
 
+    const hyBtn = document.getElementById('btn-hydra-enable');
+    const hyDot = document.getElementById('dot-hydra-active');
+    hyBtn.classList.toggle('pill-hydra', snap.hydra.enabled);
+    hyDot.classList.toggle('dot-hydra', snap.hydra.enabled);
+    document.getElementById('label-hydra-enable').textContent = snap.hydra.enabled ? 'HYD: ON' : 'HYD: MUTE';
+
+    const hfBtn = document.getElementById('btn-hydra-handsfree');
+    hfBtn.classList.toggle('pill-hydra', snap.hydra.upperHandsFree);
+    document.getElementById('label-hydra-handsfree').textContent = snap.hydra.upperHandsFree ? 'UPR: LIVE KEYS' : 'UPR: SEQ';
+
     const coupleBtn = document.getElementById('btn-tb03-couple');
     coupleBtn.classList.toggle('pill-acid', snap.tb03.coupledToDjs);
     document.getElementById('label-tb03-couple').textContent = snap.tb03.coupledToDjs ? 'COUPLE: ON' : 'COUPLE: OFF';
 
     // Top Header Active / Queued for Focused Deck
-    const activeObj = isTb ? snap.tb03.active : snap.active;
-    const queuedObj = isTb ? snap.tb03.queued : snap.queued;
-    const activeBank = isTb ? sm.getActiveTb03Bank() : sm.getActiveBank();
-    const queuedBank = isTb ? sm.getQueuedTb03Bank() : sm.getQueuedBank();
+    const activeObj = isTb ? snap.tb03.active : isHy ? snap.hydra.active : snap.active;
+    const queuedObj = isTb ? snap.tb03.queued : isHy ? snap.hydra.queued : snap.queued;
+    const activeBank = isTb ? sm.getActiveTb03Bank() : isHy ? sm.getActiveHydraBank() : sm.getActiveBank();
+    const queuedBank = isTb ? sm.getQueuedTb03Bank() : isHy ? sm.getQueuedHydraBank() : sm.getQueuedBank();
 
-    const deckPrefix = isTb ? '303 ' : '';
+    const deckPrefix = isTb ? '303 ' : isHy ? 'HYD ' : '';
     const mutTagA = activeObj.mutationIdx > 0 ? ` · V${activeObj.mutationIdx}` : '';
     document.getElementById('active-groove-label').textContent =
       `${deckPrefix}${activeBank.code} ${activeBank.name} // ${activeObj.energy.toUpperCase()}${mutTagA}`;
@@ -779,8 +1038,10 @@ async function boot() {
     // Macro Arcs + Core X-Y per Deck
     document.getElementById('hub-subtitle').textContent = isTb
       ? 'BPM · TB-03 RING = ACC/SLD'
+      : isHy
+      ? 'BPM · HYDRA RING = POLY-AT'
       : 'BPM · DJS-1000 DECK';
-    detentLine.style.display = isTb ? 'none' : '';
+    detentLine.style.display = deck === 'djs' ? '' : 'none';
 
     if (isTb) {
       const tbm = snap.tb03.macros;
@@ -815,6 +1076,39 @@ async function boot() {
       document.getElementById('hub-xy-label').textContent =
         `CUT ${Math.round(tbm.cutoff * 127)} · RESO ${Math.round(tbm.resonance * 127)}`;
       document.getElementById('label-macro-mode').textContent = `[${tbm.mode.toUpperCase()}]`;
+    } else if (isHy) {
+      const hym = snap.hydra.macros;
+      document.getElementById('title-macro-left').textContent = 'CLOUD ↔ BLOOM';
+      document.getElementById('label-pocket-val').textContent = `M3 ${Math.round(hym.cloudSpace * 100)}%`;
+      const leftAngle = LEFT_MIN_DEG + hym.cloudSpace * (LEFT_MAX_DEG - LEFT_MIN_DEG);
+      document.getElementById('arc-left-fill').setAttribute(
+        'd',
+        describeArc(CX, CY, R_MACRO, LEFT_MIN_DEG, Math.max(LEFT_MIN_DEG + 0.5, leftAngle))
+      );
+      const lThumb = polarToCartesian(CX, CY, R_MACRO, leftAngle);
+      document.getElementById('knob-left').setAttribute('cx', lThumb.x.toFixed(1));
+      document.getElementById('knob-left').setAttribute('cy', lThumb.y.toFixed(1));
+
+      document.getElementById('title-macro-right').textContent = 'WARM ↔ PHAZ BITE';
+      document.getElementById('label-bite-val').textContent = `M4 ${Math.round(hym.phazBite * 100)}%`;
+      const rightAngle = RIGHT_MIN_DEG + hym.phazBite * (RIGHT_MAX_DEG - RIGHT_MIN_DEG);
+      document.getElementById('arc-right-fill').setAttribute(
+        'd',
+        describeArc(CX, CY, R_MACRO, Math.min(RIGHT_MIN_DEG - 0.5, rightAngle), RIGHT_MIN_DEG)
+      );
+      const rThumb = polarToCartesian(CX, CY, R_MACRO, rightAngle);
+      document.getElementById('knob-right').setAttribute('cx', rThumb.x.toFixed(1));
+      document.getElementById('knob-right').setAttribute('cy', rThumb.y.toFixed(1));
+
+      const curX = CX + (hym.waveScan * 2 - 1) * 62;
+      const curY = CY - (hym.mutantGrit * 2 - 1) * 62;
+      document.getElementById('xy-cursor-halo').setAttribute('cx', curX.toFixed(1));
+      document.getElementById('xy-cursor-halo').setAttribute('cy', curY.toFixed(1));
+      document.getElementById('xy-cursor-dot').setAttribute('cx', curX.toFixed(1));
+      document.getElementById('xy-cursor-dot').setAttribute('cy', curY.toFixed(1));
+      document.getElementById('hub-xy-label').textContent =
+        `M1 SCAN ${Math.round(hym.waveScan * 127)} · M2 FM ${Math.round(hym.mutantGrit * 127)}`;
+      document.getElementById('label-macro-mode').textContent = `[${hym.mode.toUpperCase()}]`;
     } else {
       document.getElementById('title-macro-left').textContent = 'POCKET ↔ AIR';
       const pa = snap.macros.pocketAir;
@@ -878,12 +1172,15 @@ async function boot() {
         : '1/16 ROLL ACTIVE'
       : 'HOLD & SLIDE RIGHT';
 
+    renderScoreStrip();
     renderTelemetry();
   }
 
   function renderTelemetry() {
     const snap = sm.getSnapshot();
-    const isTb = snap.viewDeck === 'tb03';
+    const deck = snap.viewDeck;
+    const isTb = deck === 'tb03';
+    const isHy = deck === 'hydra';
     const t = latestTelemetry;
 
     document.getElementById('hub-bpm').textContent = t.bpm.toFixed(2);
@@ -901,15 +1198,19 @@ async function boot() {
       lblClock.textContent = t.playing ? 'SIM CLOCK · PLAY' : 'SIM CLOCK · PAUSED';
     }
 
-    document.getElementById('hub-bar').textContent =
-      `BAR ${String(t.phraseBar).padStart(2, '0')} / ${String(snap.active.phraseEndBar).padStart(2, '0')}`;
+    document.getElementById('hub-bar').textContent = scoreRunner.running
+      ? `SCORE ${String(scoreRunner.scoreBar).padStart(3, '0')} / ${scoreRunner.score.totalBars}`
+      : `BAR ${String(t.phraseBar).padStart(2, '0')} / ${String(snap.active.phraseEndBar).padStart(2, '0')}`;
 
     const pips = document.querySelectorAll('#hub-beat-pips .beat-pip');
     pips.forEach((pip, idx) => pip.classList.toggle('pip-active', idx + 1 === t.beatInBar));
 
-    const anyQueued = snap.queued || snap.tb03.queued;
+    const anyQueued = snap.queued || snap.tb03.queued || snap.hydra.queued;
     const countdownEl = document.getElementById('countdown-label');
-    if (anyQueued) {
+    if (scoreRunner.running) {
+      const st = scoreRunner.getStatus();
+      countdownEl.textContent = `${st.chapter.code}. ${st.chapter.name} · ${st.elapsedTimecode}`;
+    } else if (anyQueued) {
       const commitAt = anyQueued.commitAt;
       const barsLeft = commitAt === 'next_bar' ? 0 : Math.max(0, snap.active.phraseEndBar - t.phraseBar);
       const beatsLeft = Math.max(1, 5 - t.beatInBar);
@@ -934,6 +1235,11 @@ async function boot() {
       anyQueued?.commitAt === 'next_bar' ? t.phraseBar : snap.active.phraseEndBar;
     const tbBank = sm.getActiveTb03Bank();
     const tbStepsByIdx = new Map((tbBank?.steps || []).map((s) => [s.step, s]));
+    const hyBank = sm.getActiveHydraBank();
+    const hyStepsByIdx = new Map();
+    for (const s of hyBank?.steps || []) {
+      if (!hyStepsByIdx.has(s.step) || s.mode === 'poly_at') hyStepsByIdx.set(s.step, s);
+    }
 
     for (let i = 0; i < 16; i++) {
       const barNum = i + 1;
@@ -941,14 +1247,11 @@ async function boot() {
       const isBarNow = barNum === t.phraseBar;
       const isCommit = Boolean(anyQueued) && barNum === commitTargetBar;
 
-      // Bottom 16-Bar Phrase Strip always shows phrase bars 01..16
       const cell = barCells[i];
       cell.classList.toggle('in-span', inSpan);
       cell.classList.toggle('is-now', isBarNow);
       cell.classList.toggle('is-commit-end', isCommit);
 
-      // Center 16-Segment Radial Ring:
-      // DJS view -> 16 phrase bars; TB-03 view -> 16 live acid steps (Accent / Slide / Mute)!
       const rSeg = radialSegs[i];
       if (isTb) {
         const mod = snap.tb03.stepMods[i];
@@ -964,6 +1267,18 @@ async function boot() {
         else if (hasAccent) rSeg.classList.add('is-tb-accent');
         else if (hasNote) rSeg.classList.add('is-tb-step');
         if (isStepNow) rSeg.classList.add('is-now');
+      } else if (isHy) {
+        const mod = snap.hydra.stepMods[i];
+        const baseStep = hyStepsByIdx.get(i);
+        const isStepNow = i === t.stepInBar;
+        const hasPolyAt = mod === 'poly_at' || (!mod && baseStep?.mode === 'poly_at');
+        const hasChord = mod === 'stab' || (!mod && Boolean(baseStep));
+
+        rSeg.className.baseVal = 'radial-seg';
+        if (mod === 'mute') rSeg.classList.add('is-tb-mute');
+        else if (hasPolyAt) rSeg.classList.add('is-hy-polyat');
+        else if (hasChord) rSeg.classList.add('is-hy-chord');
+        if (isStepNow) rSeg.classList.add('is-now');
       } else {
         rSeg.className.baseVal = 'radial-seg';
         if (inSpan) rSeg.classList.add('in-span');
@@ -976,7 +1291,7 @@ async function boot() {
 
   sm.subscribe(renderState);
 
-  // Deterministic AI + Human Parity Contract API
+  // Deterministic AI + Human Parity Contract API (v2.3)
   window.ORBITAL_API = {
     getState: () => structuredClone(sm.getSnapshot()),
     loadCrate: (crateObj) => sm.loadCrate(crateObj),
@@ -984,23 +1299,36 @@ async function boot() {
     setLeadArmed: (armed) => sm.setLeadArmed(armed),
     queueBank: (bankId, opts) => sm.queueBank(bankId, opts),
     queueTb03Bank: (bankId, opts) => sm.queueTb03Bank(bankId, opts),
+    queueHydraBank: (bankId, opts) => sm.queueHydraBank(bankId, opts),
     queueEnergy: (energy, deck) => sm.queueEnergy(energy, deck),
     setTb03Enabled: (on) => sm.setTb03Enabled(on),
+    setHydraEnabled: (on) => sm.setHydraEnabled(on),
+    setHydraUpperHandsFree: (on) => sm.setHydraUpperHandsFree(on),
     setTb03Coupled: (on) => sm.setTb03Coupled(on),
     cycleTb03StepMod: (stepIdx) => sm.cycleTb03StepMod(stepIdx),
+    cycleHydraStepMod: (stepIdx) => sm.cycleHydraStepMod(stepIdx),
     setPhraseSpan: (startBar, endBar) => sm.setPhraseSpan(startBar, endBar),
     setCommitPolicy: (policy) => sm.setCommitPolicy(policy),
     mutateNext: (deck) => sm.mutateQueued(deck),
     setMacro: (key, val) => sm.setMacro(key, val),
+    loadScore: (scoreObj) => scoreRunner.loadScore(scoreObj),
+    startScore: (chapterIdx = 0) => scoreRunner.start(chapterIdx),
+    stopScore: () => scoreRunner.stop(),
+    jumpToScoreChapter: (chapterIdx) => scoreRunner.jumpToChapter(chapterIdx),
+    setHoldScoreChapter: (held) => scoreRunner.setHoldChapter(held),
+    exportProlinkCues: () => scoreRunner.generateProlinkCueSheet(),
     killAll: () => {
+      scoreRunner.stop();
       sm.clearAllTension();
       midi.killAll();
     }
   };
 
+  rebuildScoreChapters();
   await midi.initWebMidi();
   renderState();
   clock.start();
 }
 
 boot();
+

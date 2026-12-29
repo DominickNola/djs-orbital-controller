@@ -44,14 +44,22 @@ export class OrbitalStateMachine {
     this.tb03BaseNote = tbCfg.baseNote || 36;
     this.tb03BankMap = new Map((tbCfg.banks || []).map((b) => [b.bankId, b]));
 
+    const hyCfg = this.contract.hydra || { lowerChannel: 3, upperChannel: 4, baseNote: 48, banks: [], state: {} };
+    this.hydraLowerCh = clamp((hyCfg.lowerChannel || 3) - 1, 0, 15);
+    this.hydraUpperCh = clamp((hyCfg.upperChannel || 4) - 1, 0, 15);
+    this.hydraBaseNote = hyCfg.baseNote || 48;
+    this.hydraBankMap = new Map((hyCfg.banks || []).map((b) => [b.bankId, b]));
+
     const s = this.contract.state;
     const tbs = tbCfg.state || {};
+    const hys = hyCfg.state || {};
     const firstTbBank = tbCfg.banks?.[0]?.bankId || 'tb_bubble_01';
+    const firstHyBank = hyCfg.banks?.[0]?.bankId || 'hy_dub_pulse_01';
 
     this.state = {
-      crateName: this.contract.crateName || 'FACTORY V2.2',
+      crateName: this.contract.crateName || 'FACTORY V2.3',
       crateRevision: 1,
-      viewDeck: 'djs', // 'djs' | 'tb03'
+      viewDeck: 'djs', // 'djs' | 'tb03' | 'hydra'
       active: {
         role: s.active.role || 'back',
         bankId: s.active.bankId,
@@ -107,11 +115,51 @@ export class OrbitalStateMachine {
         // 16-step live ring expression overrides: null | 'accent' | 'slide' | 'mute'
         stepMods: Array(16).fill(null)
       },
+      hydra: {
+        enabled: hys.enabled ?? true,
+        upperHandsFree: Boolean(hys.upperHandsFree),
+        active: {
+          role: hys.active?.role || 'back',
+          bankId: hys.active?.bankId || firstHyBank,
+          energy: hys.active?.energy || 'drive',
+          mutationIdx: 0
+        },
+        queued: hys.queued
+          ? {
+              role: hys.queued.role || 'back',
+              bankId: hys.queued.bankId,
+              energy: hys.queued.energy || 'heavy',
+              commitAt: hys.queued.commitAt || 'next_phrase',
+              mutationIdx: 0
+            }
+          : null,
+        macros: structuredClone(
+          hys.macros || {
+            waveScan: 0.36,
+            mutantGrit: 0.28,
+            cloudSpace: 0.42,
+            phazBite: 0.30,
+            mode: 'spring'
+          }
+        ),
+        homeMacros: {
+          waveScan: hys.macros?.waveScan ?? 0.36,
+          mutantGrit: hys.macros?.mutantGrit ?? 0.28,
+          cloudSpace: hys.macros?.cloudSpace ?? 0.42,
+          phazBite: hys.macros?.phazBite ?? 0.30
+        },
+        // 16-step live ring expression overrides: null | 'poly_at' | 'stab' | 'mute'
+        stepMods: Array(16).fill(null)
+      },
+      scoreMod: {
+        grooveGravityOffset: 0,    // -0.15 .. +0.20 dynamic sub-step drag/push on non-kick tracks
+        stereoGrainPingPong: false // Alternates CC 10 Pan + CC 21 Sample Start on 16ths
+      },
       leadArmed: Boolean(s.leadArmed),
       commitPolicy: s.queued?.commitAt || 'next_phrase',
       harmonicMode: s.harmonicMode || 'follow_chord',
       harmonicKey: structuredClone(
-        s.harmonicKey || { tonicPc: 0, tonicName: 'C', mode: 'minor', voicingPcs: [0, 3, 7, 10] }
+        s.harmonicKey || { tonicPc: 0, tonicName: 'C', mode: 'minor', voicingPcs: [0, 3, 7, 10], voicingMidi: null }
       ),
       chordLabel: 'Cm9 (i)',
       stemMutes: structuredClone(
@@ -168,7 +216,9 @@ export class OrbitalStateMachine {
     const hasDjs = Array.isArray(crateData.banks) && crateData.banks.length > 0;
     const tbBanks = crateData.tb03?.banks || crateData.tb03Banks;
     const hasTb = Array.isArray(tbBanks) && tbBanks.length > 0;
-    if (!hasDjs && !hasTb) {
+    const hyBanks = crateData.hydra?.banks || crateData.hydraBanks;
+    const hasHy = Array.isArray(hyBanks) && hyBanks.length > 0;
+    if (!hasDjs && !hasTb && !hasHy) {
       return { ok: false, reason: 'NO_BANKS_IN_CRATE' };
     }
 
@@ -216,6 +266,24 @@ export class OrbitalStateMachine {
       };
     }
 
+    if (hasHy) {
+      if (!this.contract.hydra) this.contract.hydra = { lowerChannel: 3, upperChannel: 4, baseNote: 48, banks: [] };
+      this.contract.hydra.banks = hyBanks;
+      this.hydraBankMap = new Map(hyBanks.map((b) => [b.bankId, b]));
+      const safeHy = hyBanks.find((b) => b.role === 'back') || hyBanks[0];
+      if (!this.hydraBankMap.has(this.state.hydra.active.bankId)) {
+        this.state.hydra.active.bankId = safeHy.bankId;
+        this.state.hydra.active.role = safeHy.role;
+      }
+      this.state.hydra.queued = {
+        role: safeHy.role,
+        bankId: safeHy.bankId,
+        energy: this.state.hydra.active.energy,
+        commitAt: this.state.commitPolicy,
+        mutationIdx: 0
+      };
+    }
+
     this.state.crateName = String(incoming.crateName || incoming.name || 'CUSTOM CRATE').slice(0, 28).toUpperCase();
     this.state.crateRevision += 1;
     this.emit();
@@ -223,12 +291,13 @@ export class OrbitalStateMachine {
       ok: true,
       crateName: this.state.crateName,
       djsBanks: hasDjs ? this.contract.banks.length : 0,
-      tb03Banks: hasTb ? tbBanks.length : 0
+      tb03Banks: hasTb ? tbBanks.length : 0,
+      hydraBanks: hasHy ? hyBanks.length : 0
     };
   }
 
   setViewDeck(deck) {
-    if (deck !== 'djs' && deck !== 'tb03') return;
+    if (deck !== 'djs' && deck !== 'tb03' && deck !== 'hydra') return;
     this.state.viewDeck = deck;
     this.emit();
   }
@@ -257,16 +326,50 @@ export class OrbitalStateMachine {
     return this.state.tb03.queued ? this.getTb03Bank(this.state.tb03.queued.bankId) : null;
   }
 
+  getHydraBank(bankId) {
+    return this.hydraBankMap.get(bankId) || this.contract.hydra?.banks?.[0] || null;
+  }
+
+  getActiveHydraBank() {
+    return this.getHydraBank(this.state.hydra.active.bankId);
+  }
+
+  getQueuedHydraBank() {
+    return this.state.hydra.queued ? this.getHydraBank(this.state.hydra.queued.bankId) : null;
+  }
+
   setTb03Enabled(enabled) {
     this.state.tb03.enabled = Boolean(enabled);
     this.emit();
     return this.state.tb03.enabled;
   }
 
+  setHydraEnabled(enabled) {
+    this.state.hydra.enabled = Boolean(enabled);
+    this.emit();
+    return this.state.hydra.enabled;
+  }
+
+  setHydraUpperHandsFree(free) {
+    this.state.hydra.upperHandsFree = Boolean(free);
+    this.emit();
+    return this.state.hydra.upperHandsFree;
+  }
+
   setTb03Coupled(coupled) {
     this.state.tb03.coupledToDjs = Boolean(coupled);
     this.emit();
     return this.state.tb03.coupledToDjs;
+  }
+
+  setScoreMod({ grooveGravityOffset, stereoGrainPingPong } = {}) {
+    if (typeof grooveGravityOffset === 'number') {
+      this.state.scoreMod.grooveGravityOffset = clamp(grooveGravityOffset, -0.22, 0.24);
+    }
+    if (typeof stereoGrainPingPong === 'boolean') {
+      this.state.scoreMod.stereoGrainPingPong = stereoGrainPingPong;
+    }
+    this.emit();
   }
 
   /**
@@ -289,7 +392,26 @@ export class OrbitalStateMachine {
   }
 
   /**
-   * Safety gate toggle for entering LEAD full-deck takeover banks (DJS & TB-03).
+   * Cycles a live 16-segment ring expression pip in HYDRA mode:
+   * null (pattern default) -> 'poly_at' (0xA0 tension snarl) -> 'stab' (4-voice Inessa hit) -> 'mute' -> null
+   */
+  cycleHydraStepMod(stepIdx) {
+    if (stepIdx < 0 || stepIdx >= 16) return null;
+    const order = [null, 'poly_at', 'stab', 'mute'];
+    const cur = this.state.hydra.stepMods[stepIdx];
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    this.state.hydra.stepMods[stepIdx] = next;
+    this.emit();
+    return next;
+  }
+
+  clearHydraStepMods() {
+    this.state.hydra.stepMods.fill(null);
+    this.emit();
+  }
+
+  /**
+   * Safety gate toggle for entering LEAD full-deck takeover banks (DJS, TB-03 & HYDRA).
    */
   setLeadArmed(armed) {
     this.state.leadArmed = Boolean(armed);
@@ -299,6 +421,9 @@ export class OrbitalStateMachine {
       }
       if (this.state.tb03.queued?.role === 'lead' && this.state.tb03.active.role === 'back') {
         this.state.tb03.queued = null;
+      }
+      if (this.state.hydra.queued?.role === 'lead' && this.state.hydra.active.role === 'back') {
+        this.state.hydra.queued = null;
       }
     }
     this.emit();
@@ -384,6 +509,44 @@ export class OrbitalStateMachine {
   }
 
   /**
+   * Queues a Hydrasynth Deluxe bi-timbral harmonic bank switch with the BACK -> LEAD safety gate.
+   */
+  queueHydraBank(bankId, options = {}) {
+    const bank = this.hydraBankMap.get(bankId);
+    if (!bank) return { accepted: false, reason: 'UNKNOWN_HYDRA_BANK' };
+
+    if (bank.role === 'lead' && this.state.hydra.active.role !== 'lead' && !this.state.leadArmed) {
+      this.state.lastSafetyRejectionMs = Date.now();
+      this.emit();
+      return { accepted: false, reason: 'LEAD_LOCKED' };
+    }
+
+    const base = this.state.hydra.queued || this.state.hydra.active;
+    const targetEnergy = options.energy || base.energy;
+    const commitAt = options.commitAt || this.state.commitPolicy;
+
+    if (
+      bank.bankId === this.state.hydra.active.bankId &&
+      targetEnergy === this.state.hydra.active.energy &&
+      (options.mutationIdx ?? 0) === this.state.hydra.active.mutationIdx
+    ) {
+      this.state.hydra.queued = null;
+      this.emit();
+      return { accepted: true, clearedQueue: true };
+    }
+
+    this.state.hydra.queued = {
+      role: bank.role,
+      bankId: bank.bankId,
+      energy: ENERGIES.includes(targetEnergy) ? targetEnergy : 'drive',
+      commitAt,
+      mutationIdx: options.mutationIdx ?? 0
+    };
+    this.emit();
+    return { accepted: true, queued: structuredClone(this.state.hydra.queued) };
+  }
+
+  /**
    * Queues an energy shift on whichever deck is currently focused (or explicit deck).
    */
   queueEnergy(energy, deck = this.state.viewDeck) {
@@ -392,6 +555,11 @@ export class OrbitalStateMachine {
       const targetId = this.state.tb03.queued ? this.state.tb03.queued.bankId : this.state.tb03.active.bankId;
       const mut = this.state.tb03.queued ? this.state.tb03.queued.mutationIdx : this.state.tb03.active.mutationIdx;
       return this.queueTb03Bank(targetId, { energy, mutationIdx: mut });
+    }
+    if (deck === 'hydra') {
+      const targetId = this.state.hydra.queued ? this.state.hydra.queued.bankId : this.state.hydra.active.bankId;
+      const mut = this.state.hydra.queued ? this.state.hydra.queued.mutationIdx : this.state.hydra.active.mutationIdx;
+      return this.queueHydraBank(targetId, { energy, mutationIdx: mut });
     }
     const targetBankId = this.state.queued ? this.state.queued.bankId : this.state.active.bankId;
     const mut = this.state.queued ? this.state.queued.mutationIdx : this.state.active.mutationIdx;
@@ -403,6 +571,7 @@ export class OrbitalStateMachine {
     this.state.commitPolicy = policy;
     if (this.state.queued) this.state.queued.commitAt = policy;
     if (this.state.tb03.queued) this.state.tb03.queued.commitAt = policy;
+    if (this.state.hydra.queued) this.state.hydra.queued.commitAt = policy;
     this.emit();
   }
 
@@ -443,6 +612,26 @@ export class OrbitalStateMachine {
       return structuredClone(this.state.tb03.queued);
     }
 
+    if (deck === 'hydra') {
+      const ref = this.state.hydra.queued || this.state.hydra.active;
+      const sameRole = (this.contract.hydra?.banks || []).filter((b) => b.role === ref.role);
+      const idx = sameRole.findIndex((b) => b.bankId === ref.bankId);
+      const nextMut = ((ref.mutationIdx || 0) + 1) % 4;
+      let nextBank = sameRole[idx >= 0 ? idx : 0];
+      if (nextMut % 2 === 0 && sameRole.length > 1) {
+        nextBank = sameRole[(idx + 1) % sameRole.length];
+      }
+      this.state.hydra.queued = {
+        role: nextBank.role,
+        bankId: nextBank.bankId,
+        energy: ref.energy,
+        commitAt: this.state.commitPolicy,
+        mutationIdx: nextMut === 0 ? 1 : nextMut
+      };
+      this.emit();
+      return structuredClone(this.state.hydra.queued);
+    }
+
     const ref = this.state.queued || this.state.active;
     const sameRoleBanks = this.contract.banks.filter((b) => b.role === ref.role);
     const idx = sameRoleBanks.findIndex((b) => b.bankId === ref.bankId);
@@ -466,15 +655,19 @@ export class OrbitalStateMachine {
   }
 
   /**
-   * Promotes any pending DJS and/or TB-03 Buffer B on a commit boundary.
+   * Promotes any pending DJS, TB-03, and/or Hydrasynth Buffer B on a commit boundary.
    */
   promoteQueued() {
     let djsPromoted = false;
     let tbPromoted = false;
+    let hydraPromoted = false;
     let sceneChanged = false;
     let djsScene = null;
 
-    const wasAnyLead = this.state.active.role === 'lead' || this.state.tb03.active.role === 'lead';
+    const wasAnyLead =
+      this.state.active.role === 'lead' ||
+      this.state.tb03.active.role === 'lead' ||
+      this.state.hydra.active.role === 'lead';
 
     if (this.state.queued) {
       const prevBank = this.getActiveBank();
@@ -533,19 +726,50 @@ export class OrbitalStateMachine {
       }
     }
 
-    const nowBothBack = this.state.active.role === 'back' && this.state.tb03.active.role === 'back';
-    if ((djsPromoted || tbPromoted) && wasAnyLead && nowBothBack) {
+    if (this.state.hydra.queued) {
+      const nextHyQ = this.state.hydra.queued;
+      const nextHyBank = this.getHydraBank(nextHyQ.bankId);
+      this.state.hydra.active = {
+        role: nextHyQ.role,
+        bankId: nextHyQ.bankId,
+        energy: nextHyQ.energy,
+        mutationIdx: nextHyQ.mutationIdx || 0
+      };
+      this.state.hydra.queued = null;
+      this.state.hydra.stepMods.fill(null);
+      hydraPromoted = true;
+
+      const hyPreset = nextHyBank?.macroPreset;
+      if (hyPreset) {
+        this.state.hydra.homeMacros = {
+          waveScan: hyPreset.waveScan ?? 0.36,
+          mutantGrit: hyPreset.mutantGrit ?? 0.28,
+          cloudSpace: hyPreset.cloudSpace ?? 0.42,
+          phazBite: hyPreset.phazBite ?? 0.30
+        };
+        if (this.state.hydra.macros.mode === 'spring') {
+          Object.assign(this.state.hydra.macros, this.state.hydra.homeMacros);
+        }
+      }
+    }
+
+    const nowAllBack =
+      this.state.active.role === 'back' &&
+      this.state.tb03.active.role === 'back' &&
+      this.state.hydra.active.role === 'back';
+    if ((djsPromoted || tbPromoted || hydraPromoted) && wasAnyLead && nowAllBack) {
       this.state.leadArmed = false;
     }
 
-    if (djsPromoted || tbPromoted) {
+    if (djsPromoted || tbPromoted || hydraPromoted) {
       this.emit();
     }
 
     return {
-      promoted: djsPromoted || tbPromoted,
+      promoted: djsPromoted || tbPromoted || hydraPromoted,
       djsPromoted,
       tbPromoted,
+      hydraPromoted,
       sceneChanged,
       djsScene,
       active: structuredClone(this.state.active)
@@ -555,8 +779,9 @@ export class OrbitalStateMachine {
   shouldCommitOnBarBoundary(finishingPhraseBar) {
     const qDjs = this.state.queued;
     const qTb = this.state.tb03.queued;
-    if (!qDjs && !qTb) return false;
-    const commitAt = qDjs?.commitAt || qTb?.commitAt || this.state.commitPolicy;
+    const qHy = this.state.hydra.queued;
+    if (!qDjs && !qTb && !qHy) return false;
+    const commitAt = qDjs?.commitAt || qTb?.commitAt || qHy?.commitAt || this.state.commitPolicy;
     if (commitAt === 'next_bar') return true;
     return finishingPhraseBar >= this.state.active.phraseEndBar;
   }
@@ -577,6 +802,11 @@ export class OrbitalStateMachine {
     if (key in this.state.tb03.macros && key !== 'mode') {
       this.state.tb03.macros[key] = clamp(value, 0, 1);
       this.emit();
+      return;
+    }
+    if (key in this.state.hydra.macros && key !== 'mode') {
+      this.state.hydra.macros[key] = clamp(value, 0, 1);
+      this.emit();
     }
   }
 
@@ -585,6 +815,12 @@ export class OrbitalStateMachine {
     if (deck === 'tb03') {
       this.state.tb03.macros.mode = mode;
       if (mode === 'spring') this.releaseSpringMacros('tb03');
+      else this.emit();
+      return;
+    }
+    if (deck === 'hydra') {
+      this.state.hydra.macros.mode = mode;
+      if (mode === 'spring') this.releaseSpringMacros('hydra');
       else this.emit();
       return;
     }
@@ -598,6 +834,13 @@ export class OrbitalStateMachine {
       if (this.state.tb03.macros.mode !== 'spring') return;
       this.state.tb03.macros.cutoff = this.state.tb03.homeMacros.cutoff;
       this.state.tb03.macros.resonance = this.state.tb03.homeMacros.resonance;
+      this.emit();
+      return;
+    }
+    if (deck === 'hydra') {
+      if (this.state.hydra.macros.mode !== 'spring') return;
+      this.state.hydra.macros.waveScan = this.state.hydra.homeMacros.waveScan;
+      this.state.hydra.macros.mutantGrit = this.state.hydra.homeMacros.mutantGrit;
       this.emit();
       return;
     }
@@ -616,6 +859,17 @@ export class OrbitalStateMachine {
       this.state.tb03.macros.cutoff = p?.cutoff ?? 0.38;
       this.state.tb03.macros.resonance = p?.resonance ?? 0.56;
       this.state.tb03.stepMods.fill(null);
+      this.emit();
+      return;
+    }
+    if (deck === 'hydra') {
+      const hyBank = this.getActiveHydraBank();
+      const p = hyBank?.macroPreset;
+      this.state.hydra.macros.waveScan = p?.waveScan ?? 0.36;
+      this.state.hydra.macros.mutantGrit = p?.mutantGrit ?? 0.28;
+      this.state.hydra.macros.cloudSpace = p?.cloudSpace ?? 0.42;
+      this.state.hydra.macros.phazBite = p?.phazBite ?? 0.30;
+      this.state.hydra.stepMods.fill(null);
       this.emit();
       return;
     }
@@ -640,12 +894,17 @@ export class OrbitalStateMachine {
     this.emit();
   }
 
-  applyInessaHarmony({ tonicPc, tonicName, mode, voicingPcs, label }) {
+  applyInessaHarmony({ tonicPc, tonicName, mode, voicingPcs, voicingMidi, label }) {
     if (typeof tonicPc === 'number') this.state.harmonicKey.tonicPc = ((tonicPc % 12) + 12) % 12;
     if (tonicName) this.state.harmonicKey.tonicName = tonicName;
     if (mode) this.state.harmonicKey.mode = mode;
     if (Array.isArray(voicingPcs) && voicingPcs.length > 0) {
       this.state.harmonicKey.voicingPcs = voicingPcs.map((n) => ((n % 12) + 12) % 12);
+    }
+    if (Array.isArray(voicingMidi) && voicingMidi.length > 0) {
+      this.state.harmonicKey.voicingMidi = voicingMidi.map((m) => clamp(Math.round(m), 24, 96));
+    } else if (Array.isArray(voicingPcs)) {
+      this.state.harmonicKey.voicingMidi = null;
     }
     if (label) this.state.chordLabel = label;
     this.emit();
@@ -724,8 +983,49 @@ export class OrbitalStateMachine {
   }
 
   /**
+   * Resolves true polyphonic ASM Hydrasynth Deluxe chord/voice MIDI notes (24..96)
+   * directly from Inessa's live 4-voice chord state ([Bass, Tenor, Alto, Soprano]).
+   */
+  resolveHydraVoicingMidi(voices = [0, 1, 2, 3], octOffset = 0) {
+    const scale = this.state.harmonicKey.mode === 'major' ? MAJOR_DEGREES : MINOR_DEGREES;
+    let baseFour = [];
+
+    if (this.state.harmonicMode === 'follow_chord' && Array.isArray(this.state.harmonicKey.voicingMidi)) {
+      baseFour = this.state.harmonicKey.voicingMidi.slice(0, 4);
+    } else {
+      let pcs;
+      if (this.state.harmonicMode === 'follow_chord') {
+        pcs = this.state.harmonicKey.voicingPcs;
+      } else if (this.state.harmonicMode === 'tonic') {
+        pcs = scale.map((d) => (this.state.harmonicKey.tonicPc + d) % 12);
+      } else {
+        pcs = MINOR_DEGREES;
+      }
+
+      // Build open, club-clean ascending 4-voice spread starting around C3 (48) so sub never muddies kick
+      let prev = this.hydraBaseNote - 1;
+      for (let i = 0; i < 4; i++) {
+        const pc = pcs[i % pcs.length] ?? 0;
+        let candidate = this.hydraBaseNote + pc;
+        while (candidate <= prev) candidate += 12;
+        // Open up voice 2/3 slightly if too tight in low-mid register
+        if (i === 1 && candidate - baseFour[0] < 3) candidate += 12;
+        baseFour.push(candidate);
+        prev = candidate;
+      }
+    }
+
+    const wanted = Array.isArray(voices) && voices.length > 0 ? voices : [0, 1, 2, 3];
+    return wanted.map((vIdx) => {
+      const base = baseFour[vIdx % baseFour.length] ?? this.hydraBaseNote;
+      return clamp(Math.round(base + octOffset * 12), 24, 96);
+    });
+  }
+
+  /**
    * Computes all DJS-1000 scheduled Note events for a 16th-note step (0..15).
-   * Supports multi-bar patterns (barSpan + step.bar), sub-step microOffset (-0.45..+0.45), and gateMs.
+   * Supports multi-bar patterns (barSpan + step.bar), sub-step microOffset (-0.45..+0.45),
+   * Groove Gravity Shift (non-kick dynamic drag/push), and gateMs.
    */
   computeStepEvents(stepInBar, phraseBar, absBeat) {
     const t = this.state.tension;
@@ -744,6 +1044,7 @@ export class OrbitalStateMachine {
     const density = this.state.controls.densityScale;
     const ceiling = this.state.controls.velocityCeiling;
     const maxTier = density < 0.42 ? 1 : density < 0.78 ? 2 : 3;
+    const gravity = this.state.scoreMod.grooveGravityOffset || 0;
 
     for (const s of energyBlock.steps) {
       if ((s.tier || 1) > maxTier) continue;
@@ -763,13 +1064,16 @@ export class OrbitalStateMachine {
       const muteGroup = tr.group === 'texture' ? 'tops' : tr.group;
       if (this.state.stemMutes[muteGroup]) continue;
 
+      // Groove Gravity Shift pulls/pushes non-kick percussion while keeping kick bolted at 0.00!
+      const rawMicro = (s.microOffset || 0) + (tr.group === 'kick' ? 0 : gravity);
+
       events.push({
         channel: tr.track - 1,
         track: tr.track,
         group: tr.group,
         note: this.resolveMidiNote(tr, s.pitchOffset || 0),
         velocity: clamp(Math.min(s.vel, ceiling), 1, 127),
-        microOffset: clamp(s.microOffset || 0, -0.45, 0.45),
+        microOffset: clamp(rawMicro, -0.45, 0.45),
         durationMs: s.gateMs || (tr.gateMode ? 110 : 85)
       });
     }
@@ -829,6 +1133,23 @@ export class OrbitalStateMachine {
     }
 
     return events;
+  }
+
+  /**
+   * 1-Sample Stereo Ghost Ping-Pong (AI-Only Move):
+   * Alternates CC 10 Pan (L 26 <-> R 102) and CC 21 Sample Start (0 transient <-> 66 woody tail)
+   * on foley/perc tracks (Tracks 5 & 11) per 16th step when enabled by a Track Score!
+   */
+  computeScoreStepCCPackets(stepInBar) {
+    if (!this.state.scoreMod.stereoGrainPingPong) return [];
+    const odd = stepInBar % 2 === 1;
+    const pan = odd ? 102 : 26;
+    const startOffset = odd ? 66 : 0;
+    return [
+      { channel: 4,  track: 5,  cc: 10, value: pan, label: 'Ghost Pan' },
+      { channel: 10, track: 11, cc: 10, value: odd ? 26 : 102, label: 'Foley Pan' },
+      { channel: 10, track: 11, cc: 21, value: startOffset, label: 'Tail Scrub' }
+    ];
   }
 
   /**
@@ -910,6 +1231,113 @@ export class OrbitalStateMachine {
   }
 
   /**
+   * Computes ASM Hydrasynth Deluxe Bi-Timbral Step Events (LOWER Ch 3 + UPPER Ch 4)
+   * including true 4-voice Inessa chords, polyrhythmic Mutant FM arps, and per-note 0xA0 Polyphonic Aftertouch!
+   */
+  computeHydraStepEvents(stepInBar, phraseBar, absBeat, stepDurMs = 118) {
+    if (!this.state.hydra.enabled) return [];
+    const t = this.state.tension;
+    if (absBeat < t.vacuumActiveUntilBeat) return [];
+
+    const mod = this.state.hydra.stepMods[stepInBar];
+    if (mod === 'mute') return [];
+
+    const hyBank = this.getActiveHydraBank();
+    if (!hyBank) return [];
+
+    const handsFreeUpper = this.state.hydra.upperHandsFree || Boolean(hyBank.upperHandsFree);
+
+    if (t.ratchetHeld && this.state.viewDeck === 'hydra') {
+      const pressure = Math.round(78 + t.ratchetIntensity * 49);
+      return [
+        {
+          kind: 'poly_at',
+          part: 'lower',
+          channel: this.hydraLowerCh,
+          notes: this.resolveHydraVoicingMidi([2, 3], 0),
+          pressure,
+          microOffset: 0,
+          durationMs: Math.max(40, stepDurMs * 0.72)
+        }
+      ];
+    }
+
+    const barSpan = Math.max(1, hyBank.barSpan || 1);
+    const localBar = ((phraseBar - 1) % barSpan) + 1;
+    const energy = this.state.hydra.active.energy;
+    const energyTier = energy === 'light' ? 1 : energy === 'drive' ? 2 : 3;
+    const densityTier = this.state.controls.densityScale < 0.4 ? 1 : this.state.controls.densityScale < 0.75 ? 2 : 3;
+    const maxTier = Math.min(3, Math.max(energyTier, densityTier));
+    const mut = this.state.hydra.active.mutationIdx || 0;
+    const ceiling = this.state.controls.velocityCeiling;
+
+    const events = [];
+    for (const s of hyBank.steps || []) {
+      if ((s.tier || 1) > maxTier) continue;
+      if (typeof s.bar === 'number' && s.bar !== localBar) continue;
+      const part = s.part === 'upper' ? 'upper' : 'lower';
+      if (part === 'upper' && (handsFreeUpper || energy === 'light')) continue;
+
+      let effStep = s.step;
+      if (mut > 0 && s.mode !== 'chord' && s.step % 4 !== 0) {
+        const shift = mut === 1 ? 1 : mut === 2 ? -1 : 2;
+        effStep = (s.step + shift + 16) % 16;
+      }
+      if (effStep !== stepInBar) continue;
+
+      const ch = part === 'upper' ? this.hydraUpperCh : this.hydraLowerCh;
+      const notes = this.resolveHydraVoicingMidi(s.voices || [0, 1, 2, 3], s.oct || 0);
+
+      if (s.mode === 'poly_at') {
+        const boost = energy === 'peak' ? 14 : energy === 'heavy' ? 6 : 0;
+        events.push({
+          kind: 'poly_at',
+          part,
+          channel: ch,
+          notes,
+          pressure: clamp((s.pressure || 96) + boost, 1, 127),
+          microOffset: clamp(s.microOffset || 0, -0.45, 0.45),
+          durationMs: s.gateMs || Math.max(45, stepDurMs * 0.78)
+        });
+      } else {
+        events.push({
+          kind: s.mode || 'chord',
+          part,
+          channel: ch,
+          notes,
+          velocity: clamp(Math.min(s.vel || 88, ceiling), 1, 127),
+          microOffset: clamp(s.microOffset || 0, -0.45, 0.45),
+          durationMs: s.gateMs || Math.max(50, (s.gateSteps || 1.4) * stepDurMs)
+        });
+      }
+    }
+
+    if (mod === 'poly_at') {
+      events.push({
+        kind: 'poly_at',
+        part: 'lower',
+        channel: this.hydraLowerCh,
+        notes: this.resolveHydraVoicingMidi([2, 3], 0),
+        pressure: 120,
+        microOffset: 0,
+        durationMs: Math.max(45, stepDurMs * 0.8)
+      });
+    } else if (mod === 'stab') {
+      events.push({
+        kind: 'chord',
+        part: 'lower',
+        channel: this.hydraLowerCh,
+        notes: this.resolveHydraVoicingMidi([0, 1, 2, 3], 0),
+        velocity: clamp(Math.min(96, ceiling), 1, 127),
+        microOffset: 0,
+        durationMs: Math.max(60, stepDurMs * 1.25)
+      });
+    }
+
+    return events;
+  }
+
+  /**
    * Computes 16-channel DJS-1000 polyphonic CC packets.
    */
   computeMacroCCPackets() {
@@ -968,7 +1396,6 @@ export class OrbitalStateMachine {
     const ch = this.tb03Channel;
     const binds = this.contract.tb03?.macroBindings || {};
 
-    // Optional COUPLE mode lets DJS DARK <-> BITE push TB-03 Cutoff & Scream together!
     const coupleDelta = this.state.tb03.coupledToDjs ? (this.state.macros.darkBite - 0.5) * 0.75 : 0;
     const effCutoff = clamp(m.cutoff + coupleDelta, 0, 1);
     const effScream = clamp(m.rubberScream + Math.max(0, coupleDelta), 0, 1);
@@ -996,4 +1423,42 @@ export class OrbitalStateMachine {
     }
     return packets;
   }
+
+  /**
+   * Computes ASM Hydrasynth Deluxe Macro 1-8 (CC 16-23) packets across LOWER (Ch 3)
+   * and (unless Hands-Free Upper is active) UPPER (Ch 4).
+   * When COUPLE is ON, DJS DARK <-> BITE sweeps Hydrasynth WaveScan + Mutant FM together!
+   */
+  computeHydraMacroCCPackets() {
+    const m = this.state.hydra.macros;
+    const binds = this.contract.hydra?.macroBindings || {};
+    const hyBank = this.getActiveHydraBank();
+    const handsFreeUpper = this.state.hydra.upperHandsFree || Boolean(hyBank?.upperHandsFree);
+    const channels = handsFreeUpper ? [this.hydraLowerCh] : [this.hydraLowerCh, this.hydraUpperCh];
+
+    const coupleDelta = this.state.tb03.coupledToDjs ? (this.state.macros.darkBite - 0.5) * 0.7 : 0;
+    const eff = {
+      waveScan: clamp(m.waveScan + coupleDelta, 0, 1),
+      mutantGrit: clamp(m.mutantGrit + Math.max(0, coupleDelta), 0, 1),
+      cloudSpace: clamp(m.cloudSpace, 0, 1),
+      phazBite: clamp(m.phazBite + Math.max(0, coupleDelta * 0.8), 0, 1)
+    };
+
+    const packets = [];
+    for (const axis of ['waveScan', 'mutantGrit', 'cloudSpace', 'phazBite']) {
+      for (const b of binds[axis] || []) {
+        const val = clamp(Math.round(b.min + eff[axis] * (b.max - b.min)), 0, 127);
+        for (const ch of channels) {
+          packets.push({
+            channel: ch,
+            cc: b.cc,
+            value: val,
+            label: b.label
+          });
+        }
+      }
+    }
+    return packets;
+  }
 }
+

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { OrbitalStateMachine, foldSemitoneOffset } from '../js/state-machine.js';
 import { DjsMidiEngine } from '../js/djs-midi-engine.js';
+import { OrbitalScoreRunner, EXPERIMENT_001_SCORE } from '../js/score-runner.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const contractPath = path.resolve(__dirname, '../banks.json');
@@ -226,4 +227,115 @@ test('Crate Receiver hot-loads custom Loopmasters crate, resets ARM LEAD, and pr
   assert.equal(bar2Tb.microOffset, -0.1);
   assert.equal(bar2Tb.slide, true);
 });
+
+test('ASM Hydrasynth Deluxe bi-timbral engine voices 4-note Inessa chords, fires 0xA0 Polyphonic Aftertouch, CC 16-23 Macros, and UPR Hands-Free split', async () => {
+  const contract = await loadContract();
+  const sm = new OrbitalStateMachine(contract);
+
+  // Safety gate protects Hydrasynth LEAD banks until ARM LEAD is enabled
+  assert.equal(sm.queueHydraBank('hy_cathedral_11').accepted, false);
+  sm.setLeadArmed(true);
+  assert.equal(sm.queueHydraBank('hy_cathedral_11', { energy: 'heavy' }).accepted, true);
+  sm.promoteQueued();
+
+  // Feed explicit 4-voice Inessa Fm9 voicingMidi [53, 60, 63, 67]
+  sm.applyInessaHarmony({
+    tonicPc: 5,
+    tonicName: 'F',
+    mode: 'minor',
+    voicingPcs: [5, 8, 0, 3],
+    voicingMidi: [53, 60, 63, 67],
+    label: 'Fm9 (i)'
+  });
+
+  // Bar 1 Step 0 triggers LOWER (Ch 3 = index 2) 4-voice chord [53, 60, 63, 67]
+  const step0 = sm.computeHydraStepEvents(0, 1, 0, 118);
+  assert.equal(step0.length, 1);
+  assert.equal(step0[0].channel, 2);
+  assert.deepEqual(step0[0].notes, [53, 60, 63, 67]);
+
+  // Step 2 triggers per-note 0xA0 Polyphonic Aftertouch on upper voices [2, 3] -> [63, 67]
+  const step2 = sm.computeHydraStepEvents(2, 1, 0.5, 118);
+  assert.equal(step2[0].kind, 'poly_at');
+  assert.deepEqual(step2[0].notes, [63, 67]);
+
+  // Step 1 triggers UPPER (Ch 4 = index 3) Mutant FM arp — unless UPR: LIVE KEYS is toggled on!
+  assert.equal(sm.computeHydraStepEvents(1, 1, 0.25, 118).length, 1);
+  assert.equal(sm.computeHydraStepEvents(1, 1, 0.25, 118)[0].channel, 3);
+  sm.setHydraUpperHandsFree(true);
+  assert.equal(sm.computeHydraStepEvents(1, 1, 0.25, 118).length, 0);
+
+  // Verify wire bytes for 0xA0 Polyphonic Aftertouch & CC 16-23 Macros + 3-box KILL ALL
+  const hySent = [];
+  const midi = new DjsMidiEngine();
+  midi.selectedHydraOutput = {
+    id: 'mock-hydra',
+    name: 'ASM Hydrasynth Deluxe',
+    send(bytes) { hySent.push(Array.from(bytes)); }
+  };
+
+  midi.sendHydraEvent(step2[0], 1000);
+  assert.deepEqual(hySent[0], [0xa2, 63, step2[0].pressure]); // 0xA0 | Ch 3 (2) = 0xA2
+  assert.deepEqual(hySent[1], [0xa2, 63, 0]);                 // Scheduled Poly-AT release
+
+  const hyMacroPkts = sm.computeHydraMacroCCPackets();
+  assert.ok(hyMacroPkts.some((p) => p.cc === 16));
+  assert.ok(hyMacroPkts.some((p) => p.cc === 19));
+
+  hySent.length = 0;
+  midi.sendHydraEvent(step0[0], 1000);
+  midi.killAll();
+  assert.ok(hySent.some((b) => b[0] === 0xb2 && b[1] === 123 && b[2] === 0));
+});
+
+test('Offline Track Score Runner executes Experiment #001 Air-Lock Choke, Groove Gravity, Human-Wins override, and MP4 prolink-stage cue export', async () => {
+  const contract = await loadContract();
+  const sm = new OrbitalStateMachine(contract);
+  const runner = new OrbitalScoreRunner(sm);
+
+  // Jump directly into Chapter III ("AIR-LOCK CHOKE", Bars 49..64)
+  runner.start(2);
+  assert.equal(runner.running, true);
+  assert.equal(runner.scoreBar, 49);
+  assert.equal(sm.getSnapshot().scoreMod.stereoGrainPingPong, true);
+  assert.equal(sm.computeScoreStepCCPackets(1).length, 3);
+
+  const startAir = sm.getSnapshot().macros.pocketAir;
+  const startGravity = sm.getSnapshot().scoreMod.grooveGravityOffset;
+
+  // Advance across Bars 50..64 and verify envelope chokes down while Groove Gravity leans forward (< 0)
+  for (let b = 50; b <= 64; b++) {
+    runner.onBarDownbeat();
+  }
+  assert.equal(runner.scoreBar, 64);
+  assert.ok(sm.getSnapshot().macros.pocketAir < startAir);
+  assert.ok(sm.getSnapshot().scoreMod.grooveGravityOffset < startGravity);
+  assert.ok(sm.getSnapshot().scoreMod.grooveGravityOffset < 0);
+
+  // Fire Bar 64 Beat 3 (step 8) 2B VACUUM cue -> silences all 3 boxes right before Drop!
+  runner.onStepTick({ stepInBar: 8, absBeat: 254 });
+  assert.equal(sm.computeStepEvents(8, 16, 254.5).length, 0);
+  assert.equal(sm.computeTb03StepEvent(8, 16, 254.5, 118), null);
+  assert.equal(sm.computeHydraStepEvents(8, 16, 254.5, 118).length, 0);
+
+  // Next bar downbeat (Bar 65) promotes Chapter IV ("VACUUM DROP", LEAD takeover!)
+  runner.onBarDownbeat();
+  assert.equal(runner.scoreBar, 65);
+  assert.equal(sm.getSnapshot().active.role, 'lead');
+  assert.equal(sm.getSnapshot().leadArmed, true);
+
+  // Human-Wins touch override prevents score from clobbering user's live arc grab
+  runner.notifyHumanTouch('hydra');
+  sm.setMacro('waveScan', 0.11);
+  runner.onBarDownbeat();
+  assert.equal(sm.getSnapshot().hydra.macros.waveScan, 0.11);
+
+  // Verify frame-accurate prolink-stage MP4 cue sheet export
+  const cues = runner.generateProlinkCueSheet(EXPERIMENT_001_SCORE);
+  assert.equal(cues.schema, 'prolink-stage-cues/1.0');
+  assert.equal(cues.totalBars, 144);
+  assert.ok(cues.markers.some((m) => m.visualType === 'BLACKOUT_VACUUM_2B'));
+  assert.ok(cues.markers.some((m) => m.visualType === 'DROP_TAKEOVER' && m.bar === 65));
+});
+
 

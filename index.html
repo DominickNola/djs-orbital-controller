@@ -16,27 +16,40 @@
 </head>
 <body>
   <div id="chassis" class="chassis" data-deck="djs">
-    <!-- TOP TELEMETRY, DECK FLIP & SAFETY BAR -->
+    <!-- TOP TELEMETRY, 3-WAY DECK FLIP & SAFETY BAR -->
     <header class="top-bar" aria-label="System Status, Deck Switcher and Queue">
       <div class="top-left">
         <div class="brand-row">
-          <h1 class="brand-title">ORBITAL <span class="brand-sub">PHRASE &amp; MACRO CONSOLE // V2.2</span></h1>
+          <h1 class="brand-title">ORBITAL <span class="brand-sub">TRIPLE HARDWARE HUB // V2.3</span></h1>
           <div class="deck-switcher" role="tablist" aria-label="Hardware Deck View">
             <button id="tab-deck-djs" class="deck-tab is-selected" role="tab" aria-selected="true" type="button">DJS-1000</button>
             <button id="tab-deck-tb03" class="deck-tab" role="tab" aria-selected="false" type="button">TB-03 ACID</button>
+            <button id="tab-deck-hydra" class="deck-tab" role="tab" aria-selected="false" type="button">HYDRA</button>
           </div>
           <button id="btn-tb03-enable" class="pill pill-interactive pill-acid" type="button" title="Global TB-03 Acid Stream On/Mute">
             <span id="dot-tb03-active" class="status-dot dot-acid"></span>
             <span id="label-tb03-enable">303: ON</span>
           </button>
-          <button id="btn-tb03-couple" class="pill pill-interactive" type="button" title="Couple DJS DARK<->BITE Arc to TB-03 Cutoff & Overdrive">
+          <button id="btn-hydra-enable" class="pill pill-interactive pill-hydra" type="button" title="Global Hydrasynth Deluxe Stream On/Mute">
+            <span id="dot-hydra-active" class="status-dot dot-hydra"></span>
+            <span id="label-hydra-enable">HYD: ON</span>
+          </button>
+          <button id="btn-hydra-handsfree" class="pill pill-interactive" type="button" title="Free Hydrasynth UPPER (Ch 4) for live 73-Key PolyTouch & 26-inch Ribbon playing">
+            <span id="label-hydra-handsfree">UPR: SEQ</span>
+          </button>
+          <button id="btn-tb03-couple" class="pill pill-interactive" type="button" title="Couple DJS DARK<->BITE Arc to TB-03 + Hydrasynth Macros together">
             <span id="label-tb03-couple">COUPLE: OFF</span>
           </button>
-          <button id="btn-load-crate" class="pill pill-interactive" type="button" title="Load or Drop Mined Loopmasters Crate (.orbital.json)">
+          <button id="btn-load-crate" class="pill pill-interactive" type="button" title="Load or Drop Mined Loopmasters Crate (.orbital.json) or Track Score">
             <span id="dot-crate-bus" class="status-dot dot-on"></span>
-            <span id="label-crate-name">CRATE: FACTORY V2.2</span>
+            <span id="label-crate-name">CRATE: FACTORY V2.3</span>
+          </button>
+          <button id="btn-toggle-score" class="pill pill-interactive pill-cyan" type="button" aria-expanded="false" title="Toggle Offline & Hybrid Track Score Runner (Experiment #001 + MP4 Cue Export)">
+            <span id="dot-score-active" class="status-dot"></span>
+            <span id="label-score-toggle">SCORE ▾</span>
           </button>
           <input id="input-crate-file" type="file" accept=".json,application/json" hidden />
+          <input id="input-score-file" type="file" accept=".json,application/json" hidden />
         </div>
 
         <div class="active-readout">
@@ -51,7 +64,7 @@
           </button>
           <div class="pill pill-group" title="BPM & Bar 1 Resync">
             <button id="btn-bpm-down" class="mini-step" type="button" aria-label="Decrease BPM">−</button>
-            <span id="pill-bpm" class="mono-val">128.0</span>
+            <span id="pill-bpm" class="mono-val">127.0</span>
             <button id="btn-bpm-up" class="mini-step" type="button" aria-label="Increase BPM">+</button>
             <button id="btn-resync" class="mini-action" type="button" title="Snap to Phrase Start Bar">1:1</button>
           </div>
@@ -68,6 +81,10 @@
           <button id="btn-midi-tb03" class="pill pill-interactive" type="button" title="Connect / Cycle Roland TB-03 WebMIDI Output Port">
             <span id="dot-midi-tb03" class="status-dot"></span>
             <span id="label-midi-tb03">TB-03 MIDI</span>
+          </button>
+          <button id="btn-midi-hydra" class="pill pill-interactive" type="button" title="Connect / Cycle ASM Hydrasynth Deluxe WebMIDI Output Port">
+            <span id="dot-midi-hydra" class="status-dot"></span>
+            <span id="label-midi-hydra">HYDRA MIDI</span>
           </button>
           <div class="pill pill-group" title="Inessa BroadcastChannel Harmonic Sync Mode">
             <button id="btn-harmonic-mode" class="mini-action amber-accent" type="button">INESSA: Cm9 [CHORD]</button>
@@ -97,6 +114,21 @@
         </button>
       </div>
     </header>
+
+    <!-- COLLAPSIBLE ZERO-DAW OFFLINE TRACK SCORE & CHAPTER STRIP (HIDDEN DURING PURE LIVE PLAY) -->
+    <section id="score-strip" class="score-strip" aria-label="Track Score Arranger and Prolink MP4 Cue Exporter" hidden>
+      <div class="score-transport">
+        <button id="btn-score-run" class="score-btn score-btn-run" type="button">▶ RUN SCORE</button>
+        <button id="btn-score-hold" class="score-btn" type="button" title="Infinite Vamp Current Chapter">HOLD: OFF</button>
+        <span id="score-title-label" class="score-title">EXP #001 // AIR-LOCK PROTOCOL</span>
+        <span id="score-time-label" class="score-time">BAR 001/144 · 00:00.000</span>
+      </div>
+      <div id="score-chapters" class="score-chapters" role="group" aria-label="Score Chapters"></div>
+      <div class="score-actions">
+        <button id="btn-score-load" class="score-btn" type="button" title="Load Custom .orbital-score.json">LOAD .JSON</button>
+        <button id="btn-score-cues" class="score-btn score-btn-cyan" type="button" title="Download Frame-Accurate MP4 Timestamp Cue Sheet for prolink-stage">MP4 CUES ↓</button>
+      </div>
+    </section>
 
     <!-- MAIN 3-COLUMN CONSOLE STAGE -->
     <main class="console-stage">
@@ -202,7 +234,7 @@
             </button>
             <button id="btn-tension-vacuum" class="tension-pad" type="button">
               <span class="tension-name">2B VACUUM</span>
-              <span class="tension-meta">DJS + 303 GATE</span>
+              <span class="tension-meta">ALL 3 BOXES GATE</span>
             </button>
             <button id="btn-tension-riser" class="tension-pad" type="button">
               <span class="tension-name">PITCH RISER 4B</span>

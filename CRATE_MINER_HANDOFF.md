@@ -73,15 +73,15 @@ When Orbital receives `LOAD_CRATE` (or a dropped/picked `.orbital.json` file):
 
 ---
 
-## 3. Exact JSON Contract: `<name>.orbital.json` (`schemaVersion: "2.2"`)
+## 3. Exact JSON Contract: `<name>.orbital.json` (`schemaVersion: "2.3"`, `2.2` backward-compatible)
 
-A crate file may supply `banks` (DJS-1000), `tb03.banks` (Roland TB-03), or **both**. Orbital's Left & Right Wings are designed around **5 `back` slots (`01–05`)** and **5 `lead` slots (`11–15`)** per deck.
+A crate file may supply `banks` (DJS-1000), `tb03.banks` (Roland TB-03), `hydra.banks` (ASM Hydrasynth Deluxe bi-timbral `LOWER` Ch 3 + `UPPER` Ch 4), or **any combination**. Orbital's Left & Right Wings use **5 `back` slots (`01–05`)** and **5 `lead` slots (`11–15`)** per deck.
 
 ### 3.1 TypeScript Schema Definition
 
 ```ts
-export interface OrbitalCrateV2_2 {
-  schemaVersion: '2.2';
+export interface OrbitalCrateV2_3 {
+  schemaVersion: '2.3' | '2.2';
   crateName: string; // Displayed in Orbital top bar (<= 28 chars recommended, e.g. "LM DEEP TECH 04")
   sourcePack?: string;
   generatedAt?: string;
@@ -94,6 +94,35 @@ export interface OrbitalCrateV2_2 {
     midiChannel?: number; // Default 2
     baseNote?: number;    // Default 36 (C2)
     banks: Tb03BankV2_2[];
+  };
+
+  /** Optional ASM Hydrasynth Deluxe Bi-Timbral Polyphonic Banks (mined from polyphonic Chord/Pad/Arp .mid files) */
+  hydra?: {
+    lowerChannel?: number; // Default 3 (8-voice LOWER engine: Inessa 4-voice chords/pads)
+    upperChannel?: number; // Default 4 (8-voice UPPER engine: Mutant FM arps/plucks)
+    baseNote?: number;     // Default 48 (C3)
+    banks: Array<{
+      bankId: string;
+      code: string;        // "01".."05" (back) or "11".."15" (lead)
+      name: string;
+      role: 'back' | 'lead';
+      barSpan?: 1 | 2 | 4;
+      upperHandsFree?: boolean;
+      macroPreset?: { waveScan: number; mutantGrit: number; cloudSpace: number; phazBite: number };
+      steps: Array<{
+        bar?: number;
+        step: number;               // 0..15
+        part?: 'lower' | 'upper';   // 'lower' = Ch 3, 'upper' = Ch 4
+        mode?: 'chord' | 'arp' | 'poly_at'; // 'poly_at' pulses MIDI 0xA0 Polyphonic Key Pressure!
+        voices?: Array<0 | 1 | 2 | 3>;      // Indexes Inessa's 4-note chord voicing [Bass, Tenor, Alto, Soprano]
+        oct?: -1 | 0 | 1 | 2;
+        vel?: number;
+        pressure?: number;          // 1..127 for mode === 'poly_at'
+        gateSteps?: number;         // Duration in 16th-note steps (e.g. 15.4 for 1-bar pad)
+        microOffset?: number;
+        tier?: 1 | 2 | 3;
+      }>;
+    }>;
   };
 }
 
