@@ -1,45 +1,27 @@
-# DJS-1000 ORBITAL PHRASE CONTROLLER `// V2.0`
+# DJS-1000 + TB-03 ORBITAL PHRASE CONTROLLER `// V2.1`
 
-Lightweight, single-screen dark-mode touchscreen console (`index.html` + `banks.json`) that turns a **Pioneer DJS-1000** into a **CDJ-3000 Pro DJ Link-synced** MIDI phrase arranger, **16-channel polyphonic DSP macro sculptor**, and **Inessa** harmonic partner.
+Lean, zero-audio-bloat, single-screen dark-mode touchscreen MIDI console (`index.html` + `banks.json`) that drives a **Pioneer DJS-1000** and a **Roland Boutique TB-03** in sub-millisecond lockstep from **CDJ-3000 Pro DJ Link** telemetry and **Inessa** harmony.
 
-- **Live iPad / Away-From-Desk Preview (GitHub Pages):** `https://dominicknola.github.io/djs-orbital-controller/`
-  *(Includes a zero-sample WebAudio iPad Audition Synth so you can hear `BACK` vs. `LEAD` kits, phrase loop cuts, tension fills, Inessa chord voice-leading, and polyphonic macros anywhere—and mute it in 1 tap at the DJ booth.)*
+- **Live Preview (GitHub Pages):** `https://dominicknola.github.io/djs-orbital-controller/`
+- **Single job:** Fast MIDI phrase firing, `BACK` vs. `LEAD` bank switching, polyphonic DSP macro sculpting, and harmonic acid control. Zero audio hosting, zero piano rolls, zero sample editors.
 
 ---
 
 ## Core Architecture
 
-1. **Strict `BACK` vs. `LEAD` Safety Gate:**
-   - **`BACK` Banks (`Scenes 01–10`):** Dry accompaniment pockets, wood/skin, rolling 909 tops, and dub stabs designed to ride cleanly underneath live CDJ-3000 tracks. **1-tap phrase/bar-quantized switching.**
-   - **`LEAD` Takeover (`Scenes 11–16`):** Full kick + rumble sub + stab stems for soloing the DJS-1000 while resetting CDJ decks. Protected behind the **`ARM LEAD`** safety latch (and auto-relocks when returning to `BACK`).
-2. **Hardware-Verified 16-Channel DJS-1000 MIDI Protocol (Manual pp. 52–56):**
-   - **Per-Track Chromatic Addressing:** `MIDI Ch 1–16` = `Tracks 1–16` (`Notes 24–72`, **`Note 48` / `C3` = `±0 st` root pitch**).
-   - **35ms Pre-Commit `CC 0` Scene Guard:** Fires `CC 0` (`0–15` for `SCENE 1–16`) `35ms` ahead of Beat 1 so Pioneer's scene-switch blackout window never swallows Beat 1 attacks.
-   - **Polyphonic Macro Fan-Out (One Finger -> 16 DSP Channels):**
-     - **Left Arc (`POCKET ↔ AIR`):** `CC 27` Attack · `CC 28` Hold · `CC 29` Release across percussion/top channels.
-     - **Right Arc (`DARK ↔ BITE`):** Bipolar center-detent (`0.00`) sweeping per-track `INSERT FX1` Cutoff/Res/Drive (`CC 46–48`) + Aux Send (`CC 17`) while protecting `LEAD` Kick/Sub (`Tracks 1–2`).
-     - **Core X-Y Hub (`WARP × SWING`):** Scrubs `CC 21` Sample Start, `CC 23` Grain Length, and `CC 61` Synced LFO Depth + real-time 16th-note Swing (`50%–68%`) in `SPRING` or `LATCH` mode.
-     - **Lower Tension Row:** `GHOST FILL` · `2B VACUUM` · `PITCH RISER 4B` (`Note 48 → 60` auto-drop) · `RATCHET 1/16 → 1/32` (hold & slide right to engage native `CC 55/56` hardware buzz-rolls).
-3. **16-Bar Multi-Touch Phrase Span Strip (`BAR 01–16`):**
-   - **Single-Tap Bar `N`:** Sets phrase length `01 → N` (`1`, `2`, `4`, `8`, `16` bars).
-   - **2-Finger Chord or Drag (`Bar A` + `Bar B`):** Traps any custom turnaround loop `[A .. B]` (e.g. `[13 .. 16]`), mirrored live on the 16-segment center radial ring.
-   - **`COMMIT: PHRASE | NEXT BAR`:** Instant override when a CDJ track throws an unexpected bridge.
-4. **Inessa Harmonic Workstation Sync (`BroadcastChannel('inessa-state')`):**
-   - Listens passively to **Inessa** (`CHORD` · `TONIC` · `FIXED`) and folds semitone offsets into `[-5..+6 st]` around `Note 48` so `Tracks 15–16` (and `Track 2` Sub) voice-lead in key without chipmunking.
-5. **AI + Human Deterministic Parity (`window.ORBITAL_API`):**
-   - Human touches and programmatic AI calls drive the exact same double-buffered state machine (`active` / `queued`) serialized in `banks.json`.
-
----
-
-## One-Time DJS-1000 Booth Setup
-
-1. **Pro DJ Link Ethernet:** Plug DJS-1000 into your booth Ethernet switch with **`BEAT SYNC: ON`** (locks internal DJS DSP, `TIME STRETCH`, and synced `LFO`s to CDJ-3000 Master at `0.01 BPM` precision).
-2. **USB-B MIDI (`UTILITY → PROJECT SETTING → MIDI IN`):**
-   - `MIDI I/F SELECT`: **`USB MIDI`**
-   - `CLOCK`: **`DISABLE`** *(prevents USB clock jitter from fighting Pro DJ Link)*
-   - `START / STOP / CONTINUE`: **`DISABLE`**
-   - `NOTE / CC`: **`ENABLE`**
-   - `CHANNEL MAPPING`: **`RESET`** (`TRACK 1..16` = `CH 1..16`)
+1. **1-Tap `[DJS-1000 | TB-03 ACID]` Deck Flip (Single Clock Brain):**
+   - One lookahead PLL clock drives independent WebMIDI output ports for the **DJS-1000** (`Ch 1–16`) and **Roland TB-03** (`Ch 2`), with persistent **`303: ON/MUTE`**, **`COUPLE`** (links DJS `DARK ↔ BITE` to TB-03 `CUTOFF + OVERDRIVE`), **`2B VACUUM`**, and **`KILL ALL`** across both boxes simultaneously.
+2. **Strict `BACK` vs. `LEAD` Safety Gate:**
+   - **`BACK` (`01–05`):** Tucked percussion & sub-cutoff acid pockets designed to sit cleanly underneath live CDJ-3000 tracks. **1-tap phrase/bar-quantized switching.**
+   - **`LEAD` (`11–15`):** Full kick/sub stems (DJS) and wide-open screaming 303 leads (TB-03). Protected behind the **`ARM LEAD`** safety latch (auto-relocks on return to `BACK`).
+3. **Pioneer DJS-1000 16-Channel Protocol (Manual pp. 52–56):**
+   - `Ch 1–16` = `Tracks 1–16` (`Notes 24–72`, **`Note 48` = `±0 st` root**), **`35ms` Pre-Commit `CC 0` Scene Guard**, Left Arc **`POCKET ↔ AIR`** (`CC 27–29`), Right Arc **`DARK ↔ BITE`** (`CC 46–48` + `CC 17`, protecting `LEAD` kick), and Core X-Y **`WARP × SWING`** (`CC 21/23/61`).
+4. **Roland TB-03 Acid Protocol (Official Roland MIDI Chart):**
+   - **External Phrase Authority:** Solves the TB-03's lack of MIDI `Program Change` by firing harmonic-degree patterns directly on `Ch 2`.
+   - **Authentic `ACCENT` & `SLIDE`:** `Velocity >= 100` triggers hardware ACB Accent; Slide steps fire **`CC 102` (`SLIDE STATUS = 127`)** + overlapping legato gate ties.
+   - **Full CC Macro Sculpting:** Core X-Y **`CUTOFF (CC 74)` × `RESONANCE (CC 71)`**, Left Arc **`RUBBER ↔ SCREAM`** (`CC 12 Env Mod` + `CC 16 Accent` + `CC 17 Overdrive`), Right Arc **`TIGHT ↔ DUB ECHO`** (`CC 75 Decay` + `CC 18/19 Delay`), plus **16-Step Radial Ring Pips** (tap any segment on the ring to cycle `DEFAULT → ACCENT → SLIDE → MUTE`).
+5. **16-Bar Multi-Touch Phrase Span (`BAR 01–16`) & Inessa Harmonic Sync:**
+   - Single-tap `N` for `01 → N` length; 2-finger chord or drag `[A .. B]` to trap turnaround loops; passive `BroadcastChannel('inessa-state')` listener keeps both DJS tonal stabs and TB-03 acid riffs locked to Inessa's live chord voicing.
 
 ---
 
@@ -49,5 +31,3 @@ Lightweight, single-screen dark-mode touchscreen console (`index.html` + `banks.
 npm test
 npm start
 ```
-
-Opens at `http://localhost:8095` (and prints your Mac mini's LAN URL for iPad booth Wi-Fi). Passively connects to `ws://localhost:8090` (`~/cdj-monitor`) when active, or runs on the internal precision simulator away from the decks.

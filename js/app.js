@@ -1,7 +1,6 @@
 import { OrbitalStateMachine, INESSA_DEMO_CHORDS } from './state-machine.js';
 import { DjsMidiEngine } from './djs-midi-engine.js';
 import { ProlinkPllClock } from './clock-pll.js';
-import { AuditionSynth } from './audition-synth.js';
 
 const CX = 340;
 const CY = 246;
@@ -42,7 +41,6 @@ async function boot() {
   const contract = await res.json();
 
   const sm = new OrbitalStateMachine(contract);
-  const synth = new AuditionSynth();
   const wireTickerEl = document.getElementById('midi-wire-ticker');
 
   const midi = new DjsMidiEngine({
@@ -50,7 +48,13 @@ async function boot() {
       if (!wireTickerEl) return;
       wireTickerEl.textContent = msg;
       wireTickerEl.style.color =
-        tone === 'cyan' ? '#62cdf5' : tone === 'red' ? '#f06565' : '#f6b352';
+        tone === 'cyan'
+          ? '#62cdf5'
+          : tone === 'red'
+          ? '#f06565'
+          : tone === 'acid'
+          ? '#f7de59'
+          : '#f6b352';
     }
   });
 
@@ -77,28 +81,32 @@ async function boot() {
       if (!sm.shouldCommitOnBarBoundary(finishingPhraseBar)) return;
       const queuedBank = sm.getQueuedBank();
       if (queuedBank) {
-        // Fire CC 0 Scene change 35ms ahead of Beat 1 to clear Pioneer's blackout window!
         midi.sendSceneSelect(queuedBank.djsScene, preCommitPerfMs);
       }
     },
 
     onBarBoundary({ enteringPhraseBar, downbeatPerfMs }) {
       const snap = sm.getSnapshot();
-      // Promote if commitAt === 'next_bar' or if we just wrapped back to phraseStartBar
       const wrappedToPhraseStart = enteringPhraseBar === snap.active.phraseStartBar;
-      if (snap.queued && (snap.queued.commitAt === 'next_bar' || wrappedToPhraseStart)) {
+      const nextBarPolicy =
+        snap.queued?.commitAt === 'next_bar' || snap.tb03.queued?.commitAt === 'next_bar';
+
+      if ((snap.queued || snap.tb03.queued) && (nextBarPolicy || wrappedToPhraseStart)) {
         const result = sm.promoteQueued();
-        if (result.promoted) {
+        if (result.djsPromoted && result.djsScene !== null) {
           midi.sendSceneSelect(result.djsScene, downbeatPerfMs);
           midi.sendCCBatch(sm.computeMacroCCPackets(), downbeatPerfMs);
-          synth.applyMacros(sm.getSnapshot().macros);
+        }
+        if (result.tbPromoted) {
+          midi.sendTb03CCBatch(sm.computeTb03MacroCCPackets(), downbeatPerfMs);
         }
       }
     },
 
     onStep({ stepInBar, phraseBar, absBeat, targetPerfMs, stepDurMs }) {
-      const events = sm.computeStepEvents(stepInBar, phraseBar, absBeat);
-      for (const ev of events) {
+      // 1. Fire 16-Channel DJS-1000 Phrase Events
+      const djsEvents = sm.computeStepEvents(stepInBar, phraseBar, absBeat);
+      for (const ev of djsEvents) {
         midi.sendNote({
           channel: ev.channel,
           note: ev.note,
@@ -106,30 +114,29 @@ async function boot() {
           onPerfMs: targetPerfMs,
           durationMs: ev.durationMs
         });
-        synth.triggerVoice({
-          synth: ev.synth,
-          note: ev.note,
-          velocity: ev.velocity,
-          targetPerfMs
-        });
 
-        // 1/32 Ratchet sub-step hit halfway through the 16th step
         if (ev.subRetrigger32) {
-          const midPerfMs = targetPerfMs + stepDurMs * 0.5;
           midi.sendNote({
             channel: ev.channel,
             note: ev.note,
             velocity: Math.min(127, ev.velocity + 6),
-            onPerfMs: midPerfMs,
+            onPerfMs: targetPerfMs + stepDurMs * 0.5,
             durationMs: 32
           });
-          synth.triggerVoice({
-            synth: ev.synth,
-            note: ev.note,
-            velocity: Math.min(127, ev.velocity + 6),
-            targetPerfMs: midPerfMs
-          });
         }
+      }
+
+      // 2. Fire Monophonic Roland TB-03 Acid Event (in sub-ms lockstep on same clock!)
+      const tbEv = sm.computeTb03StepEvent(stepInBar, phraseBar, absBeat, stepDurMs);
+      if (tbEv) {
+        midi.sendTb03Step({
+          channel: tbEv.channel,
+          note: tbEv.note,
+          velocity: tbEv.velocity,
+          slide: tbEv.slide,
+          onPerfMs: targetPerfMs,
+          durationMs: tbEv.durationMs
+        });
       }
     },
 
@@ -139,16 +146,7 @@ async function boot() {
     }
   });
 
-  // Unlock iPad WebAudio on very first pointer gesture anywhere on the console
-  window.addEventListener(
-    'pointerdown',
-    () => {
-      synth.unlockFromGesture();
-    },
-    { once: true, passive: true }
-  );
-
-  // Listen passively to Inessa Harmonic Workstation ('inessa-state') when running on same host
+  // Listen passively to Inessa Harmonic Workstation ('inessa-state')
   let demoChordIdx = 0;
   if (typeof BroadcastChannel !== 'undefined') {
     try {
@@ -159,7 +157,8 @@ async function boot() {
           const k = data.snapshot.key;
           const barIdx = data.snapshot.transport?.barIdx ?? 0;
           const barSlot = data.snapshot.bars?.[barIdx];
-          const voicingPcs = barSlot?.voicingMidi?.map((m) => m % 12) || [k.tonicPc, (k.tonicPc + 3) % 12, (k.tonicPc + 7) % 12];
+          const voicingPcs =
+            barSlot?.voicingMidi?.map((m) => m % 12) || [k.tonicPc, (k.tonicPc + 3) % 12, (k.tonicPc + 7) % 12];
           sm.applyInessaHarmony({
             tonicPc: k.tonicPc,
             tonicName: k.tonicName,
@@ -172,6 +171,30 @@ async function boot() {
       inessaCh.postMessage({ kind: 'REQUEST_STATE' });
     } catch {}
   }
+
+  // ==================== DECK FLIP TABS & TB-03 HEADER CONTROLS ====================
+  const chassisEl = document.getElementById('chassis');
+  const tabDjs = document.getElementById('tab-deck-djs');
+  const tabTb03 = document.getElementById('tab-deck-tb03');
+
+  tabDjs.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sm.setViewDeck('djs');
+  });
+  tabTb03.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sm.setViewDeck('tb03');
+  });
+
+  document.getElementById('btn-tb03-enable').addEventListener('click', () => {
+    const next = !sm.getSnapshot().tb03.enabled;
+    sm.setTb03Enabled(next);
+    if (!next) midi.silenceTb03();
+  });
+
+  document.getElementById('btn-tb03-couple').addEventListener('click', () => {
+    sm.setTb03Coupled(!sm.getSnapshot().tb03.coupledToDjs);
+  });
 
   // ==================== BUILD SVG ORBITAL GEOMETRY ====================
   const quadrantsGroup = document.getElementById('energy-quadrants');
@@ -187,10 +210,8 @@ async function boot() {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', describeAnnularSector(CX, CY, 148, 216, q.start, q.end));
     path.setAttribute('class', 'energy-sector');
-    path.dataset.energy = q.energy;
     path.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      synth.unlockFromGesture();
       sm.queueEnergy(q.energy);
     });
 
@@ -208,7 +229,9 @@ async function boot() {
     energyNodes.set(q.energy, { path, text });
   }
 
-  // 16-Segment Radial Bar Ring
+  // 16-Segment Radial Ring:
+  // - In DJS mode: displays 16 phrase bars
+  // - In TB-03 mode: displays & toggles 16-step Accent / Slide / Mute expression pips!
   const radialGroup = document.getElementById('radial-bar-segments');
   const radialSegs = [];
   for (let i = 0; i < 16; i++) {
@@ -217,16 +240,20 @@ async function boot() {
     const seg = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     seg.setAttribute('d', describeAnnularSector(CX, CY, 114, 138, segStart, segEnd));
     seg.setAttribute('class', 'radial-seg');
+    seg.addEventListener('pointerdown', (ev) => {
+      if (sm.getSnapshot().viewDeck !== 'tb03') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      sm.cycleTb03StepMod(i);
+    });
     radialGroup.appendChild(seg);
     radialSegs.push(seg);
   }
 
   // Left & Right Curved Macro Arcs
-  // Left Arc: angles 218 (bottom-left = 0%) -> 322 (top-left = 100%)
   const R_MACRO = 256;
   const LEFT_MIN_DEG = 222;
   const LEFT_MAX_DEG = 318;
-  // Right Arc: angles 138 (bottom-right = 0% DARK) -> 42 (top-right = 100% BITE)
   const RIGHT_MIN_DEG = 138;
   const RIGHT_MAX_DEG = 42;
 
@@ -235,7 +262,6 @@ async function boot() {
   document.getElementById('arc-right-track').setAttribute('d', describeArc(CX, CY, R_MACRO, RIGHT_MAX_DEG, RIGHT_MIN_DEG));
   document.getElementById('arc-right-hit').setAttribute('d', describeArc(CX, CY, R_MACRO, RIGHT_MAX_DEG, RIGHT_MIN_DEG));
 
-  // Center detent tick on Right Bipolar Arc (90 deg)
   const detentInner = polarToCartesian(CX, CY, R_MACRO - 13, 90);
   const detentOuter = polarToCartesian(CX, CY, R_MACRO + 13, 90);
   const detentLine = document.getElementById('arc-right-detent');
@@ -247,27 +273,37 @@ async function boot() {
   const svgEl = document.getElementById('orbital-svg');
   function clientToSvgPoint(clientX, clientY) {
     const rect = svgEl.getBoundingClientRect();
-    const scaleX = 680 / rect.width;
-    const scaleY = 560 / rect.height;
     return {
-      x: (clientX - rect.left) * scaleX,
-      y: (clientY - rect.top) * scaleY
+      x: (clientX - rect.left) * (680 / rect.width),
+      y: (clientY - rect.top) * (560 / rect.height)
     };
   }
 
-  function bindArcGesture(hitEl, macroKey, computeNorm, defaultVal) {
+  function bindDeckAwareArc(hitEl, side) {
     let lastTapMs = 0;
+    const topY = polarToCartesian(CX, CY, R_MACRO, side === 'left' ? LEFT_MAX_DEG : RIGHT_MAX_DEG).y;
+    const botY = polarToCartesian(CX, CY, R_MACRO, side === 'left' ? LEFT_MIN_DEG : RIGHT_MIN_DEG).y;
+
+    const getKeyAndDefault = () => {
+      const isTb = sm.getSnapshot().viewDeck === 'tb03';
+      if (side === 'left') return isTb ? { key: 'rubberScream', def: 0.36 } : { key: 'pocketAir', def: 0.48 };
+      return isTb ? { key: 'tightEcho', def: 0.28 } : { key: 'darkBite', def: 0.50 };
+    };
+
     const updateFromEvent = (ev) => {
       const pt = clientToSvgPoint(ev.clientX, ev.clientY);
-      const norm = computeNorm(pt);
-      sm.setMacro(macroKey, norm);
+      let norm = 1 - Math.max(0, Math.min(1, (pt.y - topY) / (botY - topY)));
+      const { key } = getKeyAndDefault();
+      if (key === 'darkBite' && Math.abs(norm - 0.5) < 0.035) norm = 0.5;
+      sm.setMacro(key, norm);
     };
 
     hitEl.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
       const now = Date.now();
+      const { key, def } = getKeyAndDefault();
       if (now - lastTapMs < 280) {
-        sm.setMacro(macroKey, defaultVal);
+        sm.setMacro(key, def);
         lastTapMs = 0;
         return;
       }
@@ -275,48 +311,30 @@ async function boot() {
       hitEl.setPointerCapture(ev.pointerId);
       updateFromEvent(ev);
     });
-
     hitEl.addEventListener('pointermove', (ev) => {
       if (!hitEl.hasPointerCapture(ev.pointerId)) return;
       updateFromEvent(ev);
     });
   }
 
-  bindArcGesture(
-    document.getElementById('arc-left-hit'),
-    'pocketAir',
-    (pt) => {
-      // Map vertical Y along arc cleanly for predictable thumb travel on touchscreen
-      const topY = polarToCartesian(CX, CY, R_MACRO, LEFT_MAX_DEG).y;
-      const botY = polarToCartesian(CX, CY, R_MACRO, LEFT_MIN_DEG).y;
-      return 1 - Math.max(0, Math.min(1, (pt.y - topY) / (botY - topY)));
-    },
-    0.48
-  );
+  bindDeckAwareArc(document.getElementById('arc-left-hit'), 'left');
+  bindDeckAwareArc(document.getElementById('arc-right-hit'), 'right');
 
-  bindArcGesture(
-    document.getElementById('arc-right-hit'),
-    'darkBite',
-    (pt) => {
-      const topY = polarToCartesian(CX, CY, R_MACRO, RIGHT_MAX_DEG).y;
-      const botY = polarToCartesian(CX, CY, R_MACRO, RIGHT_MIN_DEG).y;
-      const raw = 1 - Math.max(0, Math.min(1, (pt.y - topY) / (botY - topY)));
-      // Magnetic center detent at 0.50
-      return Math.abs(raw - 0.5) < 0.035 ? 0.5 : raw;
-    },
-    0.5
-  );
-
-  // Core X-Y Vector Pad (X = Swing 50%..68%, Y = Warp 0%..100%)
+  // Core X-Y Vector Pad:
+  // - DJS mode: X = Swing (50%..68%), Y = Warp (CC 21/23/61)
+  // - TB-03 mode: X = Cutoff (CC 74), Y = Resonance (CC 71)
   const corePad = document.getElementById('core-xy-pad');
   const updateCoreXY = (ev) => {
     const pt = clientToSvgPoint(ev.clientX, ev.clientY);
-    const dx = Math.max(-78, Math.min(78, pt.x - CX)) / 78; // -1..+1
-    const dy = Math.max(-78, Math.min(78, CY - pt.y)) / 78; // -1..+1 (up = +1)
-    const swing = 0.5 + ((dx + 1) * 0.5) * 0.18; // 0.50..0.68
-    const warp = Math.max(0, Math.min(1, (dy + 1) * 0.5));
-    sm.setMacro('swing', swing);
-    sm.setMacro('warp', warp);
+    const normX = Math.max(0, Math.min(1, ((pt.x - CX) / 78 + 1) * 0.5));
+    const normY = Math.max(0, Math.min(1, ((CY - pt.y) / 78 + 1) * 0.5));
+    if (sm.getSnapshot().viewDeck === 'tb03') {
+      sm.setMacro('cutoff', normX);
+      sm.setMacro('resonance', normY);
+    } else {
+      sm.setMacro('swing', 0.5 + normX * 0.18);
+      sm.setMacro('warp', normY);
+    }
   };
 
   corePad.addEventListener('pointerdown', (ev) => {
@@ -340,52 +358,65 @@ async function boot() {
   document.getElementById('btn-macro-mode').addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
-    const cur = sm.getSnapshot().macros.mode;
+    const snap = sm.getSnapshot();
+    const cur = snap.viewDeck === 'tb03' ? snap.tb03.macros.mode : snap.macros.mode;
     sm.setMacroMode(cur === 'spring' ? 'latch' : 'spring');
   });
 
-  // ==================== LEFT & RIGHT BANK WINGS ====================
+  // ==================== LEFT & RIGHT BANK WINGS (DYNAMIC PER DECK) ====================
   const backListEl = document.getElementById('back-bank-list');
   const leadListEl = document.getElementById('lead-bank-list');
+  let renderedDeck = null;
   const bankButtons = new Map();
 
-  for (const bank of contract.banks) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'bank-pad';
-    btn.id = `bank-${bank.bankId}`;
-    btn.innerHTML = `
-      <span class="bank-pad-top">
-        <span>SCENE ${String(bank.djsScene + 1).padStart(2, '0')}</span>
-        <span class="bank-role-indicator">${bank.role.toUpperCase()}</span>
-      </span>
-      <span class="bank-pad-name">${bank.code} ${bank.name}</span>
-      <span class="bank-pad-sub">${bank.subtitle || ''}</span>
-    `;
-    btn.addEventListener('pointerdown', (ev) => {
-      ev.preventDefault();
-      synth.unlockFromGesture();
-      const res = sm.queueBank(bank.bankId);
-      if (!res.accepted && res.reason === 'LEAD_LOCKED') {
-        const armBtn = document.getElementById('btn-arm-lead');
-        armBtn.classList.remove('shake-reject');
-        void armBtn.offsetWidth;
-        armBtn.classList.add('shake-reject');
-      }
-    });
+  function rebuildWingButtons(deck) {
+    renderedDeck = deck;
+    backListEl.innerHTML = '';
+    leadListEl.innerHTML = '';
+    bankButtons.clear();
 
-    if (bank.role === 'back') {
-      backListEl.appendChild(btn);
-    } else {
-      leadListEl.appendChild(btn);
+    const list = deck === 'tb03' ? contract.tb03?.banks || [] : contract.banks;
+    document.getElementById('wing-back-title').textContent = deck === 'tb03' ? 'BACK ACID' : 'BACK BANKS';
+    document.getElementById('wing-back-sub').textContent =
+      deck === 'tb03' ? 'PATTERNS 01–05 · TUCKED POCKET' : 'SCENES 01–05 · ACCOMPANIMENT POCKET';
+    document.getElementById('wing-lead-title').textContent = deck === 'tb03' ? 'LEAD ACID' : 'LEAD TAKEOVER';
+    document.getElementById('wing-lead-sub').textContent =
+      deck === 'tb03' ? 'PATTERNS 11–15 · FULL 303 SCREAM' : 'SCENES 11–15 · FULL KICK & SUB STEMS';
+
+    for (const bank of list) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bank-pad';
+      const tag = deck === 'tb03' ? `303 #${bank.code}` : `SCENE ${String(bank.djsScene + 1).padStart(2, '0')}`;
+      btn.innerHTML = `
+        <span class="bank-pad-top">
+          <span>${tag}</span>
+          <span>${bank.role.toUpperCase()}</span>
+        </span>
+        <span class="bank-pad-name">${bank.code} ${bank.name}</span>
+        <span class="bank-pad-sub">${bank.subtitle || ''}</span>
+      `;
+      btn.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        const res = deck === 'tb03' ? sm.queueTb03Bank(bank.bankId) : sm.queueBank(bank.bankId);
+        if (!res.accepted && res.reason === 'LEAD_LOCKED') {
+          const armBtn = document.getElementById('btn-arm-lead');
+          armBtn.classList.remove('shake-reject');
+          void armBtn.offsetWidth;
+          armBtn.classList.add('shake-reject');
+        }
+      });
+
+      if (bank.role === 'back') backListEl.appendChild(btn);
+      else leadListEl.appendChild(btn);
+      bankButtons.set(bank.bankId, btn);
     }
-    bankButtons.set(bank.bankId, btn);
   }
 
   // ==================== 16-BAR MULTI-TOUCH PHRASE SPAN STRIP ====================
   const barStripEl = document.getElementById('phrase-bar-strip');
   const barCells = [];
-  const activeBarPointers = new Map(); // pointerId -> barNumber (1..16)
+  const activeBarPointers = new Map();
   let dragAnchorBar = null;
   let dragMoved = false;
 
@@ -410,13 +441,11 @@ async function boot() {
 
   barStripEl.addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
-    synth.unlockFromGesture();
     barStripEl.setPointerCapture(ev.pointerId);
     const b = barFromClientPoint(ev.clientX, ev.clientY);
     activeBarPointers.set(ev.pointerId, b);
 
     if (activeBarPointers.size >= 2) {
-      // 2-Finger Chord: immediate [min .. max] sub-phrase trap!
       const vals = Array.from(activeBarPointers.values());
       sm.setPhraseSpan(Math.min(...vals), Math.max(...vals));
       dragMoved = true;
@@ -448,7 +477,6 @@ async function boot() {
     if (barStripEl.hasPointerCapture(ev.pointerId)) {
       barStripEl.releasePointerCapture(ev.pointerId);
     }
-    // Single clean tap without drag -> 1-Tap Quick Length (Bar 01 -> N)!
     if (activeBarPointers.size === 0 && !dragMoved && releasedBar) {
       sm.setPhraseSpan(1, releasedBar);
     }
@@ -460,7 +488,7 @@ async function boot() {
   barStripEl.addEventListener('pointerup', endBarGesture);
   barStripEl.addEventListener('pointercancel', endBarGesture);
 
-  // ==================== TENSION TRIGGERS (POINTER-SAFE) ====================
+  // ==================== TENSION TRIGGERS ====================
   const btnGhost = document.getElementById('btn-tension-ghost');
   const btnVacuum = document.getElementById('btn-tension-vacuum');
   const btnRiser = document.getElementById('btn-tension-riser');
@@ -473,7 +501,7 @@ async function boot() {
 
   btnVacuum.addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
-    synth.silenceNow();
+    midi.silenceTb03();
     sm.triggerVacuum2B(latestTelemetry.absBeat);
   });
 
@@ -550,11 +578,9 @@ async function boot() {
     ev.preventDefault();
     sm.clearAllTension();
     midi.killAll();
-    synth.silenceNow();
   });
 
   document.getElementById('btn-play-toggle').addEventListener('click', () => {
-    synth.unlockFromGesture();
     clock.setPlaying(!latestTelemetry.playing);
   });
 
@@ -569,42 +595,36 @@ async function boot() {
     clock.setPhaseOffsetMs(latestTelemetry.phaseOffsetMs + 1)
   );
 
-  document.getElementById('btn-audio-monitor').addEventListener('click', () => {
-    const next = !synth.enabled;
-    synth.setEnabled(next);
-    if (next) synth.unlockFromGesture();
-    const btn = document.getElementById('btn-audio-monitor');
-    const dot = document.getElementById('dot-audio');
-    const lbl = document.getElementById('label-audio-monitor');
-    btn.classList.toggle('pill-amber', next);
-    dot.classList.toggle('dot-on', next);
-    lbl.textContent = next ? 'iPAD SYNTH: ON' : 'iPAD SYNTH: MUTE';
+  document.getElementById('btn-midi-djs').addEventListener('click', async () => {
+    if (!midi.access) await midi.initWebMidi();
+    else midi.cyclePort('djs');
   });
 
-  document.getElementById('btn-midi-port').addEventListener('click', async () => {
-    if (!midi.access) {
-      await midi.initWebMidi();
-      return;
-    }
-    if (midi.outputs.length > 1) {
-      const idx = midi.outputs.findIndex((o) => o.id === midi.selectedOutput?.id);
-      const next = midi.outputs[(idx + 1) % midi.outputs.length];
-      midi.selectPortById(next.id);
-    }
+  document.getElementById('btn-midi-tb03').addEventListener('click', async () => {
+    if (!midi.access) await midi.initWebMidi();
+    else midi.cyclePort('tb03');
   });
 
   midi.onStatusChange = (st) => {
-    const dot = document.getElementById('dot-midi');
-    const lbl = document.getElementById('label-midi-port');
+    const dotDjs = document.getElementById('dot-midi-djs');
+    const lblDjs = document.getElementById('label-midi-djs');
+    const dotTb = document.getElementById('dot-midi-tb03');
+    const lblTb = document.getElementById('label-midi-tb03');
+
     if (st.selectedPortName) {
-      dot.className = 'status-dot dot-green';
-      lbl.textContent = st.selectedPortName.slice(0, 18).toUpperCase();
-    } else if (!st.webMidiSupported) {
-      dot.className = 'status-dot';
-      lbl.textContent = 'MIDI: SIM / LAN';
+      dotDjs.className = 'status-dot dot-green';
+      lblDjs.textContent = `DJS: ${st.selectedPortName.slice(0, 12).toUpperCase()}`;
     } else {
-      dot.className = 'status-dot';
-      lbl.textContent = 'TAP FOR USB MIDI';
+      dotDjs.className = 'status-dot';
+      lblDjs.textContent = st.webMidiSupported ? 'DJS MIDI' : 'DJS: NO WEBMIDI';
+    }
+
+    if (st.selectedTb03PortName) {
+      dotTb.className = 'status-dot dot-green';
+      lblTb.textContent = `303: ${st.selectedTb03PortName.slice(0, 12).toUpperCase()}`;
+    } else {
+      dotTb.className = 'status-dot';
+      lblTb.textContent = st.webMidiSupported ? 'TB-03 MIDI' : '303: NO WEBMIDI';
     }
   };
 
@@ -622,24 +642,50 @@ async function boot() {
   // ==================== REACTIVE RENDER LOOP ====================
   function renderState() {
     const snap = sm.getSnapshot();
-    const activeBank = sm.getActiveBank();
-    const queuedBank = sm.getQueuedBank();
+    const isTb = snap.viewDeck === 'tb03';
 
-    // Sync clock loop window & swing + push polyphonic CCs & WebAudio filter
+    chassisEl.dataset.deck = snap.viewDeck;
+    tabDjs.classList.toggle('is-selected', !isTb);
+    tabDjs.setAttribute('aria-selected', String(!isTb));
+    tabTb03.classList.toggle('is-selected', isTb);
+    tabTb03.setAttribute('aria-selected', String(isTb));
+
+    if (renderedDeck !== snap.viewDeck) {
+      rebuildWingButtons(snap.viewDeck);
+    }
+
+    // Push deduplicated CCs to both DJS-1000 and TB-03
     clock.setPhraseWindow(snap.active.phraseStartBar, snap.active.phraseEndBar);
     clock.setSwing(snap.macros.swing);
     midi.sendCCBatch(sm.computeMacroCCPackets());
-    synth.applyMacros(snap.macros);
+    midi.sendTb03CCBatch(sm.computeTb03MacroCCPackets());
 
-    // Top Header Readouts
-    const mutTagA = snap.active.mutationIdx > 0 ? ` · V${snap.active.mutationIdx}` : '';
+    // Persistent TB-03 Status Pills
+    const tbBtn = document.getElementById('btn-tb03-enable');
+    const tbDot = document.getElementById('dot-tb03-active');
+    tbBtn.classList.toggle('pill-acid', snap.tb03.enabled);
+    tbDot.classList.toggle('dot-acid', snap.tb03.enabled);
+    document.getElementById('label-tb03-enable').textContent = snap.tb03.enabled ? '303: ON' : '303: MUTE';
+
+    const coupleBtn = document.getElementById('btn-tb03-couple');
+    coupleBtn.classList.toggle('pill-acid', snap.tb03.coupledToDjs);
+    document.getElementById('label-tb03-couple').textContent = snap.tb03.coupledToDjs ? 'COUPLE: ON' : 'COUPLE: OFF';
+
+    // Top Header Active / Queued for Focused Deck
+    const activeObj = isTb ? snap.tb03.active : snap.active;
+    const queuedObj = isTb ? snap.tb03.queued : snap.queued;
+    const activeBank = isTb ? sm.getActiveTb03Bank() : sm.getActiveBank();
+    const queuedBank = isTb ? sm.getQueuedTb03Bank() : sm.getQueuedBank();
+
+    const deckPrefix = isTb ? '303 ' : '';
+    const mutTagA = activeObj.mutationIdx > 0 ? ` · V${activeObj.mutationIdx}` : '';
     document.getElementById('active-groove-label').textContent =
-      `${activeBank.code} ${activeBank.name} // ${snap.active.energy.toUpperCase()}${mutTagA}`;
+      `${deckPrefix}${activeBank.code} ${activeBank.name} // ${activeObj.energy.toUpperCase()}${mutTagA}`;
 
     const qLabel = document.getElementById('queued-groove-label');
-    if (queuedBank && snap.queued) {
-      const mutTagQ = snap.queued.mutationIdx > 0 ? ` · V${snap.queued.mutationIdx}` : '';
-      qLabel.textContent = `${queuedBank.code} ${queuedBank.name} // ${snap.queued.energy.toUpperCase()}${mutTagQ}`;
+    if (queuedBank && queuedObj) {
+      const mutTagQ = queuedObj.mutationIdx > 0 ? ` · V${queuedObj.mutationIdx}` : '';
+      qLabel.textContent = `${deckPrefix}${queuedBank.code} ${queuedBank.name} // ${queuedObj.energy.toUpperCase()}${mutTagQ}`;
       qLabel.style.opacity = '1';
     } else {
       qLabel.textContent = 'LOCKED TO ACTIVE';
@@ -649,7 +695,7 @@ async function boot() {
     // Safety Arm Lead Switch & Wing
     const armSwitch = document.getElementById('btn-arm-lead');
     const leadWing = document.getElementById('wing-lead-panel');
-    const leadUnlocked = snap.leadArmed || snap.active.role === 'lead';
+    const leadUnlocked = snap.leadArmed || activeObj.role === 'lead';
     armSwitch.classList.toggle('is-armed', snap.leadArmed);
     armSwitch.setAttribute('aria-pressed', String(snap.leadArmed));
     document.getElementById('arm-status-text').textContent = snap.leadArmed ? '[ARMED]' : '[LOCKED]';
@@ -657,72 +703,108 @@ async function boot() {
     leadWing.classList.toggle('is-armed', leadUnlocked);
     document.getElementById('lead-wing-badge').textContent = leadUnlocked ? 'ARMED' : 'LOCKED';
 
-    // Bank Wing Highlighting
     for (const [id, btn] of bankButtons.entries()) {
-      btn.classList.toggle('is-active', snap.active.bankId === id);
-      btn.classList.toggle('is-queued', snap.queued?.bankId === id);
+      btn.classList.toggle('is-active', activeObj.bankId === id);
+      btn.classList.toggle('is-queued', queuedObj?.bankId === id);
     }
 
-    // 4 Energy Quadrants
     for (const [energy, nodes] of energyNodes.entries()) {
-      const isAct = snap.active.energy === energy;
-      const isQ = Boolean(snap.queued && snap.queued.energy === energy);
+      const isAct = activeObj.energy === energy;
+      const isQ = Boolean(queuedObj && queuedObj.energy === energy);
       nodes.path.classList.toggle('is-active', isAct);
       nodes.path.classList.toggle('is-queued', !isAct && isQ);
       nodes.text.classList.toggle('is-active', isAct);
       nodes.text.classList.toggle('is-queued', !isAct && isQ);
     }
 
-    // Left Macro Arc (POCKET <-> AIR: 0..1)
-    const pa = snap.macros.pocketAir;
-    const leftAngle = LEFT_MIN_DEG + pa * (LEFT_MAX_DEG - LEFT_MIN_DEG);
-    document.getElementById('arc-left-fill').setAttribute(
-      'd',
-      describeArc(CX, CY, R_MACRO, LEFT_MIN_DEG, Math.max(LEFT_MIN_DEG + 0.5, leftAngle))
-    );
-    const leftThumb = polarToCartesian(CX, CY, R_MACRO, leftAngle);
-    document.getElementById('knob-left').setAttribute('cx', leftThumb.x.toFixed(1));
-    document.getElementById('knob-left').setAttribute('cy', leftThumb.y.toFixed(1));
-    document.getElementById('label-pocket-val').textContent = `ENV ${Math.round(pa * 100)}%`;
+    // Macro Arcs + Core X-Y per Deck
+    document.getElementById('hub-subtitle').textContent = isTb
+      ? 'BPM · TB-03 RING = ACC/SLD'
+      : 'BPM · DJS-1000 DECK';
+    detentLine.style.display = isTb ? 'none' : '';
 
-    // Right Macro Arc (DARK <-> BITE: bipolar around 90 deg)
-    const db = snap.macros.darkBite;
-    const rightAngle = RIGHT_MIN_DEG + db * (RIGHT_MAX_DEG - RIGHT_MIN_DEG); // 138 -> 42
-    const arcStart = Math.min(90, rightAngle);
-    const arcEnd = Math.max(90.4, rightAngle);
-    document.getElementById('arc-right-fill').setAttribute('d', describeArc(CX, CY, R_MACRO, arcStart, arcEnd));
-    const rightThumb = polarToCartesian(CX, CY, R_MACRO, rightAngle);
-    document.getElementById('knob-right').setAttribute('cx', rightThumb.x.toFixed(1));
-    document.getElementById('knob-right').setAttribute('cy', rightThumb.y.toFixed(1));
-    const signedBite = (db - 0.5) * 2;
-    document.getElementById('label-bite-val').textContent =
-      `${signedBite >= 0 ? '+' : ''}${signedBite.toFixed(2)}`;
+    if (isTb) {
+      const tbm = snap.tb03.macros;
+      document.getElementById('title-macro-left').textContent = 'RUBBER ↔ SCREAM';
+      document.getElementById('label-pocket-val').textContent = `OD ${Math.round(tbm.rubberScream * 100)}%`;
+      const leftAngle = LEFT_MIN_DEG + tbm.rubberScream * (LEFT_MAX_DEG - LEFT_MIN_DEG);
+      document.getElementById('arc-left-fill').setAttribute(
+        'd',
+        describeArc(CX, CY, R_MACRO, LEFT_MIN_DEG, Math.max(LEFT_MIN_DEG + 0.5, leftAngle))
+      );
+      const lThumb = polarToCartesian(CX, CY, R_MACRO, leftAngle);
+      document.getElementById('knob-left').setAttribute('cx', lThumb.x.toFixed(1));
+      document.getElementById('knob-left').setAttribute('cy', lThumb.y.toFixed(1));
 
-    // Core X-Y Reticle & Mode
-    const swingNorm = (snap.macros.swing - 0.5) / 0.18; // 0..1
-    const curX = CX + (swingNorm * 2 - 1) * 62;
-    const curY = CY - (snap.macros.warp * 2 - 1) * 62;
-    document.getElementById('xy-cursor-halo').setAttribute('cx', curX.toFixed(1));
-    document.getElementById('xy-cursor-halo').setAttribute('cy', curY.toFixed(1));
-    document.getElementById('xy-cursor-dot').setAttribute('cx', curX.toFixed(1));
-    document.getElementById('xy-cursor-dot').setAttribute('cy', curY.toFixed(1));
-    document.getElementById('hub-xy-label').textContent =
-      `WARP ${Math.round(snap.macros.warp * 100)}% · SWING ${Math.round(snap.macros.swing * 100)}%`;
-    document.getElementById('label-macro-mode').textContent = `[${snap.macros.mode.toUpperCase()}]`;
+      document.getElementById('title-macro-right').textContent = 'TIGHT ↔ DUB ECHO';
+      document.getElementById('label-bite-val').textContent = `DLY ${Math.round(tbm.tightEcho * 100)}%`;
+      const rightAngle = RIGHT_MIN_DEG + tbm.tightEcho * (RIGHT_MAX_DEG - RIGHT_MIN_DEG);
+      document.getElementById('arc-right-fill').setAttribute(
+        'd',
+        describeArc(CX, CY, R_MACRO, Math.min(RIGHT_MIN_DEG - 0.5, rightAngle), RIGHT_MIN_DEG)
+      );
+      const rThumb = polarToCartesian(CX, CY, R_MACRO, rightAngle);
+      document.getElementById('knob-right').setAttribute('cx', rThumb.x.toFixed(1));
+      document.getElementById('knob-right').setAttribute('cy', rThumb.y.toFixed(1));
 
-    // Harmonic Mode Pill
+      const curX = CX + (tbm.cutoff * 2 - 1) * 62;
+      const curY = CY - (tbm.resonance * 2 - 1) * 62;
+      document.getElementById('xy-cursor-halo').setAttribute('cx', curX.toFixed(1));
+      document.getElementById('xy-cursor-halo').setAttribute('cy', curY.toFixed(1));
+      document.getElementById('xy-cursor-dot').setAttribute('cx', curX.toFixed(1));
+      document.getElementById('xy-cursor-dot').setAttribute('cy', curY.toFixed(1));
+      document.getElementById('hub-xy-label').textContent =
+        `CUT ${Math.round(tbm.cutoff * 127)} · RESO ${Math.round(tbm.resonance * 127)}`;
+      document.getElementById('label-macro-mode').textContent = `[${tbm.mode.toUpperCase()}]`;
+    } else {
+      document.getElementById('title-macro-left').textContent = 'POCKET ↔ AIR';
+      const pa = snap.macros.pocketAir;
+      const leftAngle = LEFT_MIN_DEG + pa * (LEFT_MAX_DEG - LEFT_MIN_DEG);
+      document.getElementById('arc-left-fill').setAttribute(
+        'd',
+        describeArc(CX, CY, R_MACRO, LEFT_MIN_DEG, Math.max(LEFT_MIN_DEG + 0.5, leftAngle))
+      );
+      const leftThumb = polarToCartesian(CX, CY, R_MACRO, leftAngle);
+      document.getElementById('knob-left').setAttribute('cx', leftThumb.x.toFixed(1));
+      document.getElementById('knob-left').setAttribute('cy', leftThumb.y.toFixed(1));
+      document.getElementById('label-pocket-val').textContent = `ENV ${Math.round(pa * 100)}%`;
+
+      document.getElementById('title-macro-right').textContent = 'DARK ↔ BITE';
+      const db = snap.macros.darkBite;
+      const rightAngle = RIGHT_MIN_DEG + db * (RIGHT_MAX_DEG - RIGHT_MIN_DEG);
+      document.getElementById('arc-right-fill').setAttribute(
+        'd',
+        describeArc(CX, CY, R_MACRO, Math.min(90, rightAngle), Math.max(90.4, rightAngle))
+      );
+      const rightThumb = polarToCartesian(CX, CY, R_MACRO, rightAngle);
+      document.getElementById('knob-right').setAttribute('cx', rightThumb.x.toFixed(1));
+      document.getElementById('knob-right').setAttribute('cy', rightThumb.y.toFixed(1));
+      const signedBite = (db - 0.5) * 2;
+      document.getElementById('label-bite-val').textContent =
+        `${signedBite >= 0 ? '+' : ''}${signedBite.toFixed(2)}`;
+
+      const swingNorm = (snap.macros.swing - 0.5) / 0.18;
+      const curX = CX + (swingNorm * 2 - 1) * 62;
+      const curY = CY - (snap.macros.warp * 2 - 1) * 62;
+      document.getElementById('xy-cursor-halo').setAttribute('cx', curX.toFixed(1));
+      document.getElementById('xy-cursor-halo').setAttribute('cy', curY.toFixed(1));
+      document.getElementById('xy-cursor-dot').setAttribute('cx', curX.toFixed(1));
+      document.getElementById('xy-cursor-dot').setAttribute('cy', curY.toFixed(1));
+      document.getElementById('hub-xy-label').textContent =
+        `WARP ${Math.round(snap.macros.warp * 100)}% · SWING ${Math.round(snap.macros.swing * 100)}%`;
+      document.getElementById('label-macro-mode').textContent = `[${snap.macros.mode.toUpperCase()}]`;
+    }
+
     const hTag =
       snap.harmonicMode === 'follow_chord' ? 'CHORD' : snap.harmonicMode === 'tonic' ? 'TONIC' : 'FIXED';
     document.getElementById('btn-harmonic-mode').textContent = `INESSA: ${snap.chordLabel} [${hTag}]`;
 
-    // Phrase Span & Commit Policy
     const spanLen = snap.active.phraseEndBar - snap.active.phraseStartBar + 1;
     document.getElementById('phrase-span-readout').textContent =
       `[BAR ${String(snap.active.phraseStartBar).padStart(2, '0')}–${String(snap.active.phraseEndBar).padStart(2, '0')} · ${spanLen}B]`;
     document.getElementById('label-commit-policy').textContent =
       snap.commitPolicy === 'next_bar' ? 'NEXT BAR' : 'PHRASE';
 
-    // Stem Group Mutes & Sliders
     document.querySelectorAll('.stem-btn').forEach((btn) => {
       const s = btn.dataset.stem;
       btn.classList.toggle('is-muted', Boolean(snap.stemMutes[s]));
@@ -730,7 +812,6 @@ async function boot() {
     document.getElementById('val-density').textContent = `${Math.round(snap.controls.densityScale * 100)}%`;
     document.getElementById('val-velocity').textContent = String(snap.controls.velocityCeiling);
 
-    // Tension Pad Visual States
     btnRatchet.classList.toggle('is-engaged', snap.tension.ratchetHeld);
     document.getElementById('meta-ratchet').textContent = snap.tension.ratchetHeld
       ? snap.tension.ratchetIntensity >= 0.52
@@ -743,6 +824,7 @@ async function boot() {
 
   function renderTelemetry() {
     const snap = sm.getSnapshot();
+    const isTb = snap.viewDeck === 'tb03';
     const t = latestTelemetry;
 
     document.getElementById('hub-bpm').textContent = t.bpm.toFixed(2);
@@ -763,24 +845,20 @@ async function boot() {
     document.getElementById('hub-bar').textContent =
       `BAR ${String(t.phraseBar).padStart(2, '0')} / ${String(snap.active.phraseEndBar).padStart(2, '0')}`;
 
-    // 4 Beat Phase Pips
     const pips = document.querySelectorAll('#hub-beat-pips .beat-pip');
     pips.forEach((pip, idx) => pip.classList.toggle('pip-active', idx + 1 === t.beatInBar));
 
-    // Countdown until Queued Commit
+    const anyQueued = snap.queued || snap.tb03.queued;
     const countdownEl = document.getElementById('countdown-label');
-    if (snap.queued) {
-      const barsLeft =
-        snap.queued.commitAt === 'next_bar'
-          ? 0
-          : Math.max(0, snap.active.phraseEndBar - t.phraseBar);
+    if (anyQueued) {
+      const commitAt = anyQueued.commitAt;
+      const barsLeft = commitAt === 'next_bar' ? 0 : Math.max(0, snap.active.phraseEndBar - t.phraseBar);
       const beatsLeft = Math.max(1, 5 - t.beatInBar);
       countdownEl.textContent = `COMMIT IN ${String(barsLeft).padStart(2, '0')}B : ${beatsLeft}B`;
     } else {
       countdownEl.textContent = `LOOPING BARS ${String(snap.active.phraseStartBar).padStart(2, '0')}–${String(snap.active.phraseEndBar).padStart(2, '0')}`;
     }
 
-    // Tension visual active feedback
     btnGhost.classList.toggle('is-engaged', t.absBeat < snap.tension.ghostFillActiveUntilBeat);
     btnVacuum.classList.toggle('is-engaged', t.absBeat < snap.tension.vacuumActiveUntilBeat);
     const riserArmed = snap.tension.riserEndBeat > t.absBeat && t.absBeat < snap.tension.riserStartBeat;
@@ -791,48 +869,72 @@ async function boot() {
       ? 'RISING -> DROP BEAT 1'
       : riserArmed
       ? 'ARMED FOR NEXT BAR'
-      : 'NOTE 48 → 60 AUTO';
+      : '4-BAR AUTO DROP';
 
-    // 16-Segment Radial Ring & Bottom 16-Bar Touch Strip
     const commitTargetBar =
-      snap.queued?.commitAt === 'next_bar' ? t.phraseBar : snap.active.phraseEndBar;
+      anyQueued?.commitAt === 'next_bar' ? t.phraseBar : snap.active.phraseEndBar;
+    const tbBank = sm.getActiveTb03Bank();
+    const tbStepsByIdx = new Map((tbBank?.steps || []).map((s) => [s.step, s]));
 
     for (let i = 0; i < 16; i++) {
       const barNum = i + 1;
       const inSpan = barNum >= snap.active.phraseStartBar && barNum <= snap.active.phraseEndBar;
-      const isNow = barNum === t.phraseBar;
-      const isPassed = inSpan && barNum < t.phraseBar;
-      const isCommit = Boolean(snap.queued) && barNum === commitTargetBar;
+      const isBarNow = barNum === t.phraseBar;
+      const isCommit = Boolean(anyQueued) && barNum === commitTargetBar;
 
-      const rSeg = radialSegs[i];
-      rSeg.classList.toggle('in-span', inSpan);
-      rSeg.classList.toggle('is-passed', isPassed);
-      rSeg.classList.toggle('is-now', isNow);
-      rSeg.classList.toggle('is-commit-bar', isCommit);
-
+      // Bottom 16-Bar Phrase Strip always shows phrase bars 01..16
       const cell = barCells[i];
       cell.classList.toggle('in-span', inSpan);
-      cell.classList.toggle('is-now', isNow);
+      cell.classList.toggle('is-now', isBarNow);
       cell.classList.toggle('is-commit-end', isCommit);
+
+      // Center 16-Segment Radial Ring:
+      // DJS view -> 16 phrase bars; TB-03 view -> 16 live acid steps (Accent / Slide / Mute)!
+      const rSeg = radialSegs[i];
+      if (isTb) {
+        const mod = snap.tb03.stepMods[i];
+        const baseStep = tbStepsByIdx.get(i);
+        const isStepNow = i === t.stepInBar;
+        const hasSlide = mod === 'slide' || (!mod && baseStep?.slide);
+        const hasAccent = mod === 'accent' || (!mod && baseStep?.accent);
+        const hasNote = Boolean(baseStep) && mod !== 'mute';
+
+        rSeg.className.baseVal = 'radial-seg';
+        if (mod === 'mute') rSeg.classList.add('is-tb-mute');
+        else if (hasSlide) rSeg.classList.add('is-tb-slide');
+        else if (hasAccent) rSeg.classList.add('is-tb-accent');
+        else if (hasNote) rSeg.classList.add('is-tb-step');
+        if (isStepNow) rSeg.classList.add('is-now');
+      } else {
+        rSeg.className.baseVal = 'radial-seg';
+        if (inSpan) rSeg.classList.add('in-span');
+        if (inSpan && barNum < t.phraseBar) rSeg.classList.add('is-passed');
+        if (isBarNow) rSeg.classList.add('is-now');
+        if (isCommit) rSeg.classList.add('is-commit-bar');
+      }
     }
   }
 
   sm.subscribe(renderState);
 
-  // Expose deterministic AI + Human parity API on window.ORBITAL_API
+  // Deterministic AI + Human Parity Contract API
   window.ORBITAL_API = {
     getState: () => structuredClone(sm.getSnapshot()),
+    setViewDeck: (deck) => sm.setViewDeck(deck),
     setLeadArmed: (armed) => sm.setLeadArmed(armed),
     queueBank: (bankId, opts) => sm.queueBank(bankId, opts),
-    queueEnergy: (energy) => sm.queueEnergy(energy),
+    queueTb03Bank: (bankId, opts) => sm.queueTb03Bank(bankId, opts),
+    queueEnergy: (energy, deck) => sm.queueEnergy(energy, deck),
+    setTb03Enabled: (on) => sm.setTb03Enabled(on),
+    setTb03Coupled: (on) => sm.setTb03Coupled(on),
+    cycleTb03StepMod: (stepIdx) => sm.cycleTb03StepMod(stepIdx),
     setPhraseSpan: (startBar, endBar) => sm.setPhraseSpan(startBar, endBar),
     setCommitPolicy: (policy) => sm.setCommitPolicy(policy),
-    mutateNext: () => sm.mutateQueued(),
+    mutateNext: (deck) => sm.mutateQueued(deck),
     setMacro: (key, val) => sm.setMacro(key, val),
     killAll: () => {
       sm.clearAllTension();
       midi.killAll();
-      synth.silenceNow();
     }
   };
 

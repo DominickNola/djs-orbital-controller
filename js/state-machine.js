@@ -1,19 +1,22 @@
 /**
- * Deterministic Double-Buffered Phrase & Polyphonic Macro State Machine
+ * Deterministic Double-Buffered Phrase & Macro State Machine (DJS-1000 + Roland TB-03)
  * Shared identically by human touchscreen gestures, AI JSON commands, and Node tests.
- * Zero DOM dependencies; zero randomness in the real-time clock loop.
+ * Zero DOM dependencies, zero audio synthesis bloat, zero randomness in the clock loop.
  */
 
 export const ENERGIES = ['light', 'drive', 'heavy', 'peak'];
 
 export const INESSA_DEMO_CHORDS = [
-  { label: 'Cm9 (i)',     tonicPc: 0, tonicName: 'C',  mode: 'minor', voicingPcs: [0, 3, 7, 10] },
-  { label: 'AbMaj7 (VI)', tonicPc: 0, tonicName: 'C',  mode: 'minor', voicingPcs: [8, 0, 3, 7]  },
-  { label: 'Fm9 (iv)',    tonicPc: 0, tonicName: 'C',  mode: 'minor', voicingPcs: [5, 8, 0, 3]  },
-  { label: 'G7alt (V7)',  tonicPc: 0, tonicName: 'C',  mode: 'minor', voicingPcs: [7, 11, 2, 5] },
-  { label: 'Dm7b5 (ii°)', tonicPc: 2, tonicName: 'D',  mode: 'minor', voicingPcs: [2, 5, 8, 0]  },
-  { label: 'Gm9 (i)',     tonicPc: 7, tonicName: 'G',  mode: 'minor', voicingPcs: [7, 10, 2, 5] }
+  { label: 'Cm9 (i)',     tonicPc: 0, tonicName: 'C', mode: 'minor', voicingPcs: [0, 3, 7, 10] },
+  { label: 'AbMaj7 (VI)', tonicPc: 0, tonicName: 'C', mode: 'minor', voicingPcs: [8, 0, 3, 7]  },
+  { label: 'Fm9 (iv)',    tonicPc: 0, tonicName: 'C', mode: 'minor', voicingPcs: [5, 8, 0, 3]  },
+  { label: 'G7alt (V7)',  tonicPc: 0, tonicName: 'C', mode: 'minor', voicingPcs: [7, 11, 2, 5] },
+  { label: 'Dm7b5 (ii°)', tonicPc: 2, tonicName: 'D', mode: 'minor', voicingPcs: [2, 5, 8, 0]  },
+  { label: 'Gm9 (i)',     tonicPc: 7, tonicName: 'G', mode: 'minor', voicingPcs: [7, 10, 2, 5] }
 ];
+
+const MINOR_DEGREES = [0, 3, 7, 10];
+const MAJOR_DEGREES = [0, 4, 7, 11];
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -21,7 +24,7 @@ function clamp(v, min, max) {
 
 /**
  * Folds a semitone offset into [-5 .. +6] around rootNote (48)
- * so DJS-1000 samples stay fat and never "chipmunk".
+ * so DJS-1000 samples stay thick and never "chipmunk".
  */
 export function foldSemitoneOffset(semitones) {
   const mod = ((semitones % 12) + 12) % 12;
@@ -36,8 +39,17 @@ export class OrbitalStateMachine {
     this.contract = structuredClone(contract);
     this.bankMap = new Map(this.contract.banks.map((b) => [b.bankId, b]));
 
+    const tbCfg = this.contract.tb03 || { midiChannel: 2, baseNote: 36, banks: [], state: {} };
+    this.tb03Channel = clamp((tbCfg.midiChannel || 2) - 1, 0, 15);
+    this.tb03BaseNote = tbCfg.baseNote || 36;
+    this.tb03BankMap = new Map((tbCfg.banks || []).map((b) => [b.bankId, b]));
+
     const s = this.contract.state;
+    const tbs = tbCfg.state || {};
+    const firstTbBank = tbCfg.banks?.[0]?.bankId || 'tb_bubble_01';
+
     this.state = {
+      viewDeck: 'djs', // 'djs' | 'tb03'
       active: {
         role: s.active.role || 'back',
         bankId: s.active.bankId,
@@ -57,13 +69,49 @@ export class OrbitalStateMachine {
             mutationIdx: 0
           }
         : null,
+      tb03: {
+        enabled: tbs.enabled ?? true,
+        coupledToDjs: Boolean(tbs.coupledToDjs),
+        active: {
+          role: tbs.active?.role || 'back',
+          bankId: tbs.active?.bankId || firstTbBank,
+          energy: tbs.active?.energy || 'drive',
+          mutationIdx: 0
+        },
+        queued: tbs.queued
+          ? {
+              role: tbs.queued.role || 'back',
+              bankId: tbs.queued.bankId,
+              energy: tbs.queued.energy || 'heavy',
+              commitAt: tbs.queued.commitAt || 'next_phrase',
+              mutationIdx: 0
+            }
+          : null,
+        macros: structuredClone(
+          tbs.macros || {
+            rubberScream: 0.36,
+            tightEcho: 0.28,
+            cutoff: 0.38,
+            resonance: 0.56,
+            mode: 'spring'
+          }
+        ),
+        homeMacros: {
+          rubberScream: tbs.macros?.rubberScream ?? 0.36,
+          tightEcho: tbs.macros?.tightEcho ?? 0.28,
+          cutoff: tbs.macros?.cutoff ?? 0.38,
+          resonance: tbs.macros?.resonance ?? 0.56
+        },
+        // 16-step live ring expression overrides: null | 'accent' | 'slide' | 'mute'
+        stepMods: Array(16).fill(null)
+      },
       leadArmed: Boolean(s.leadArmed),
-      commitPolicy: s.queued?.commitAt || 'next_phrase', // 'next_phrase' | 'next_bar'
-      harmonicMode: s.harmonicMode || 'follow_chord',    // 'fixed' | 'tonic' | 'follow_chord'
+      commitPolicy: s.queued?.commitAt || 'next_phrase',
+      harmonicMode: s.harmonicMode || 'follow_chord',
       harmonicKey: structuredClone(
         s.harmonicKey || { tonicPc: 0, tonicName: 'C', mode: 'minor', voicingPcs: [0, 3, 7, 10] }
       ),
-       chordLabel: 'Cm9 (i)',
+      chordLabel: 'Cm9 (i)',
       stemMutes: structuredClone(
         s.stemMutes || { kick: false, perc: false, tops: false, tonal: false }
       ),
@@ -85,7 +133,7 @@ export class OrbitalStateMachine {
         riserStartBeat: -1,
         riserEndBeat: -1,
         ratchetHeld: false,
-        ratchetIntensity: 0 // 0.0 (1/16) -> 1.0 (1/32 + pitch ramp)
+        ratchetIntensity: 0
       },
       lastSafetyRejectionMs: 0
     };
@@ -106,6 +154,12 @@ export class OrbitalStateMachine {
     return this.state;
   }
 
+  setViewDeck(deck) {
+    if (deck !== 'djs' && deck !== 'tb03') return;
+    this.state.viewDeck = deck;
+    this.emit();
+  }
+
   getBank(bankId) {
     return this.bankMap.get(bankId) || this.contract.banks[0];
   }
@@ -118,21 +172,68 @@ export class OrbitalStateMachine {
     return this.state.queued ? this.getBank(this.state.queued.bankId) : null;
   }
 
+  getTb03Bank(bankId) {
+    return this.tb03BankMap.get(bankId) || this.contract.tb03?.banks?.[0] || null;
+  }
+
+  getActiveTb03Bank() {
+    return this.getTb03Bank(this.state.tb03.active.bankId);
+  }
+
+  getQueuedTb03Bank() {
+    return this.state.tb03.queued ? this.getTb03Bank(this.state.tb03.queued.bankId) : null;
+  }
+
+  setTb03Enabled(enabled) {
+    this.state.tb03.enabled = Boolean(enabled);
+    this.emit();
+    return this.state.tb03.enabled;
+  }
+
+  setTb03Coupled(coupled) {
+    this.state.tb03.coupledToDjs = Boolean(coupled);
+    this.emit();
+    return this.state.tb03.coupledToDjs;
+  }
+
   /**
-   * Safety gate toggle for entering LEAD full-deck takeover banks.
+   * Cycles a live 16-segment ring expression pip in TB-03 mode:
+   * null (pattern default) -> 'accent' (Vel 116) -> 'slide' (CC 102 + tie + Vel 116) -> 'mute' -> null
+   */
+  cycleTb03StepMod(stepIdx) {
+    if (stepIdx < 0 || stepIdx >= 16) return null;
+    const order = [null, 'accent', 'slide', 'mute'];
+    const cur = this.state.tb03.stepMods[stepIdx];
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    this.state.tb03.stepMods[stepIdx] = next;
+    this.emit();
+    return next;
+  }
+
+  clearTb03StepMods() {
+    this.state.tb03.stepMods.fill(null);
+    this.emit();
+  }
+
+  /**
+   * Safety gate toggle for entering LEAD full-deck takeover banks (DJS & TB-03).
    */
   setLeadArmed(armed) {
     this.state.leadArmed = Boolean(armed);
-    if (!this.state.leadArmed && this.state.queued?.role === 'lead' && this.state.active.role === 'back') {
-      // Disarming cancels any pending back -> lead takeover before it drops
-      this.state.queued = null;
+    if (!this.state.leadArmed) {
+      if (this.state.queued?.role === 'lead' && this.state.active.role === 'back') {
+        this.state.queued = null;
+      }
+      if (this.state.tb03.queued?.role === 'lead' && this.state.tb03.active.role === 'back') {
+        this.state.tb03.queued = null;
+      }
     }
     this.emit();
     return this.state.leadArmed;
   }
 
   /**
-   * Queues a bank switch while strictly enforcing the BACK -> LEAD safety gate.
+   * Queues a DJS-1000 bank switch while strictly enforcing the BACK -> LEAD safety gate.
    */
   queueBank(bankId, options = {}) {
     const bank = this.bankMap.get(bankId);
@@ -148,7 +249,6 @@ export class OrbitalStateMachine {
     const targetEnergy = options.energy || base.energy;
     const commitAt = options.commitAt || this.state.commitPolicy;
 
-    // If tapping the exact bank+energy already playing with no mutation, clear redundant queue
     if (
       bank.bankId === this.state.active.bankId &&
       targetEnergy === this.state.active.energy &&
@@ -173,10 +273,53 @@ export class OrbitalStateMachine {
   }
 
   /**
-   * Queues an energy shift (LIGHT / DRIVE / HEAVY / PEAK) on the queued or active bank.
+   * Queues a TB-03 acid pattern switch using the exact same BACK -> LEAD safety gate.
    */
-  queueEnergy(energy) {
+  queueTb03Bank(bankId, options = {}) {
+    const bank = this.tb03BankMap.get(bankId);
+    if (!bank) return { accepted: false, reason: 'UNKNOWN_TB03_BANK' };
+
+    if (bank.role === 'lead' && this.state.tb03.active.role !== 'lead' && !this.state.leadArmed) {
+      this.state.lastSafetyRejectionMs = Date.now();
+      this.emit();
+      return { accepted: false, reason: 'LEAD_LOCKED' };
+    }
+
+    const base = this.state.tb03.queued || this.state.tb03.active;
+    const targetEnergy = options.energy || base.energy;
+    const commitAt = options.commitAt || this.state.commitPolicy;
+
+    if (
+      bank.bankId === this.state.tb03.active.bankId &&
+      targetEnergy === this.state.tb03.active.energy &&
+      (options.mutationIdx ?? 0) === this.state.tb03.active.mutationIdx
+    ) {
+      this.state.tb03.queued = null;
+      this.emit();
+      return { accepted: true, clearedQueue: true };
+    }
+
+    this.state.tb03.queued = {
+      role: bank.role,
+      bankId: bank.bankId,
+      energy: ENERGIES.includes(targetEnergy) ? targetEnergy : 'drive',
+      commitAt,
+      mutationIdx: options.mutationIdx ?? 0
+    };
+    this.emit();
+    return { accepted: true, queued: structuredClone(this.state.tb03.queued) };
+  }
+
+  /**
+   * Queues an energy shift on whichever deck is currently focused (or explicit deck).
+   */
+  queueEnergy(energy, deck = this.state.viewDeck) {
     if (!ENERGIES.includes(energy)) return { accepted: false, reason: 'INVALID_ENERGY' };
+    if (deck === 'tb03') {
+      const targetId = this.state.tb03.queued ? this.state.tb03.queued.bankId : this.state.tb03.active.bankId;
+      const mut = this.state.tb03.queued ? this.state.tb03.queued.mutationIdx : this.state.tb03.active.mutationIdx;
+      return this.queueTb03Bank(targetId, { energy, mutationIdx: mut });
+    }
     const targetBankId = this.state.queued ? this.state.queued.bankId : this.state.active.bankId;
     const mut = this.state.queued ? this.state.queued.mutationIdx : this.state.active.mutationIdx;
     return this.queueBank(targetBankId, { energy, mutationIdx: mut });
@@ -185,16 +328,11 @@ export class OrbitalStateMachine {
   setCommitPolicy(policy) {
     if (policy !== 'next_phrase' && policy !== 'next_bar') return;
     this.state.commitPolicy = policy;
-    if (this.state.queued) {
-      this.state.queued.commitAt = policy;
-    }
+    if (this.state.queued) this.state.queued.commitAt = policy;
+    if (this.state.tb03.queued) this.state.tb03.queued.commitAt = policy;
     this.emit();
   }
 
-  /**
-   * Sets the active & queued phrase loop window [startBar .. endBar] (1..16).
-   * Supports 1-tap length (1..N) and 2-finger / drag turnaround trap ([A..B]).
-   */
   setPhraseSpan(barA, barB = 1) {
     const start = clamp(Math.min(barA, barB), 1, 16);
     const end = clamp(Math.max(barA, barB), 1, 16);
@@ -209,15 +347,33 @@ export class OrbitalStateMachine {
   }
 
   /**
-   * MUTATE NEXT: Deterministically swaps or mutates Buffer B within the same role & energy palette.
+   * MUTATE NEXT: Deterministically mutates Buffer B on the active view deck.
    */
-  mutateQueued() {
+  mutateQueued(deck = this.state.viewDeck) {
+    if (deck === 'tb03') {
+      const ref = this.state.tb03.queued || this.state.tb03.active;
+      const sameRole = (this.contract.tb03?.banks || []).filter((b) => b.role === ref.role);
+      const idx = sameRole.findIndex((b) => b.bankId === ref.bankId);
+      const nextMut = ((ref.mutationIdx || 0) + 1) % 4;
+      let nextBank = sameRole[idx >= 0 ? idx : 0];
+      if (nextMut % 2 === 0 && sameRole.length > 1) {
+        nextBank = sameRole[(idx + 1) % sameRole.length];
+      }
+      this.state.tb03.queued = {
+        role: nextBank.role,
+        bankId: nextBank.bankId,
+        energy: ref.energy,
+        commitAt: this.state.commitPolicy,
+        mutationIdx: nextMut === 0 ? 1 : nextMut
+      };
+      this.emit();
+      return structuredClone(this.state.tb03.queued);
+    }
+
     const ref = this.state.queued || this.state.active;
     const sameRoleBanks = this.contract.banks.filter((b) => b.role === ref.role);
     const idx = sameRoleBanks.findIndex((b) => b.bankId === ref.bankId);
     const nextMutation = ((ref.mutationIdx || 0) + 1) % 4;
-
-    // Every 2nd press shifts to a sibling palette bank; odd presses create rhythmic step variations
     let nextBank = sameRoleBanks[idx >= 0 ? idx : 0];
     if (nextMutation % 2 === 0 && sameRoleBanks.length > 1) {
       nextBank = sameRoleBanks[(idx + 1) % sameRoleBanks.length];
@@ -237,60 +393,98 @@ export class OrbitalStateMachine {
   }
 
   /**
-   * Promotes queued -> active on a bar/phrase commit boundary.
-   * Returns { promoted, sceneChanged, djsScene } so the MIDI engine knows what fired.
+   * Promotes any pending DJS and/or TB-03 Buffer B on a commit boundary.
    */
   promoteQueued() {
-    if (!this.state.queued) return { promoted: false, sceneChanged: false, djsScene: null };
+    let djsPromoted = false;
+    let tbPromoted = false;
+    let sceneChanged = false;
+    let djsScene = null;
 
-    const prevBank = this.getActiveBank();
-    const nextQueued = this.state.queued;
-    const nextBank = this.getBank(nextQueued.bankId);
-    const sceneChanged = prevBank.djsScene !== nextBank.djsScene;
+    const wasAnyLead = this.state.active.role === 'lead' || this.state.tb03.active.role === 'lead';
 
-    const wasLead = this.state.active.role === 'lead';
-    this.state.active = {
-      role: nextQueued.role,
-      bankId: nextQueued.bankId,
-      energy: nextQueued.energy,
-      phraseStartBar: nextQueued.phraseStartBar,
-      phraseEndBar: nextQueued.phraseEndBar,
-      mutationIdx: nextQueued.mutationIdx || 0
-    };
-    this.state.queued = null;
+    if (this.state.queued) {
+      const prevBank = this.getActiveBank();
+      const nextQueued = this.state.queued;
+      const nextBank = this.getBank(nextQueued.bankId);
+      sceneChanged = prevBank.djsScene !== nextBank.djsScene;
+      djsScene = nextBank.djsScene;
 
-    // Returning from LEAD -> BACK automatically re-locks the safety gate!
-    if (wasLead && this.state.active.role === 'back') {
-      this.state.leadArmed = false;
-    }
+      this.state.active = {
+        role: nextQueued.role,
+        bankId: nextQueued.bankId,
+        energy: nextQueued.energy,
+        phraseStartBar: nextQueued.phraseStartBar,
+        phraseEndBar: nextQueued.phraseEndBar,
+        mutationIdx: nextQueued.mutationIdx || 0
+      };
+      this.state.queued = null;
+      djsPromoted = true;
 
-    // Apply the new bank+energy DSP macro snapshot when in SPRING mode
-    const preset = nextBank.energies?.[this.state.active.energy]?.macroPreset;
-    if (preset) {
-      this.state.homeMacros.pocketAir = preset.pocketAir ?? this.state.homeMacros.pocketAir;
-      this.state.homeMacros.darkBite = preset.darkBite ?? this.state.homeMacros.darkBite;
-      if (this.state.macros.mode === 'spring') {
-        this.state.macros.pocketAir = this.state.homeMacros.pocketAir;
-        this.state.macros.darkBite = this.state.homeMacros.darkBite;
-        this.state.macros.warp = 0;
+      const preset = nextBank.energies?.[this.state.active.energy]?.macroPreset;
+      if (preset) {
+        this.state.homeMacros.pocketAir = preset.pocketAir ?? this.state.homeMacros.pocketAir;
+        this.state.homeMacros.darkBite = preset.darkBite ?? this.state.homeMacros.darkBite;
+        if (this.state.macros.mode === 'spring') {
+          this.state.macros.pocketAir = this.state.homeMacros.pocketAir;
+          this.state.macros.darkBite = this.state.homeMacros.darkBite;
+          this.state.macros.warp = 0;
+        }
       }
     }
 
-    this.emit();
+    if (this.state.tb03.queued) {
+      const nextTbQ = this.state.tb03.queued;
+      const nextTbBank = this.getTb03Bank(nextTbQ.bankId);
+      this.state.tb03.active = {
+        role: nextTbQ.role,
+        bankId: nextTbQ.bankId,
+        energy: nextTbQ.energy,
+        mutationIdx: nextTbQ.mutationIdx || 0
+      };
+      this.state.tb03.queued = null;
+      this.state.tb03.stepMods.fill(null);
+      tbPromoted = true;
+
+      const tbPreset = nextTbBank?.macroPreset;
+      if (tbPreset) {
+        this.state.tb03.homeMacros = {
+          rubberScream: tbPreset.rubberScream ?? 0.36,
+          tightEcho: tbPreset.tightEcho ?? 0.28,
+          cutoff: tbPreset.cutoff ?? 0.38,
+          resonance: tbPreset.resonance ?? 0.56
+        };
+        if (this.state.tb03.macros.mode === 'spring') {
+          Object.assign(this.state.tb03.macros, this.state.tb03.homeMacros);
+        }
+      }
+    }
+
+    const nowBothBack = this.state.active.role === 'back' && this.state.tb03.active.role === 'back';
+    if ((djsPromoted || tbPromoted) && wasAnyLead && nowBothBack) {
+      this.state.leadArmed = false;
+    }
+
+    if (djsPromoted || tbPromoted) {
+      this.emit();
+    }
+
     return {
-      promoted: true,
+      promoted: djsPromoted || tbPromoted,
+      djsPromoted,
+      tbPromoted,
       sceneChanged,
-      djsScene: nextBank.djsScene,
+      djsScene,
       active: structuredClone(this.state.active)
     };
   }
 
-  /**
-   * Checks whether a given 1-indexed phrase bar transition should promote Buffer B.
-   */
   shouldCommitOnBarBoundary(finishingPhraseBar) {
-    if (!this.state.queued) return false;
-    if (this.state.queued.commitAt === 'next_bar') return true;
+    const qDjs = this.state.queued;
+    const qTb = this.state.tb03.queued;
+    if (!qDjs && !qTb) return false;
+    const commitAt = qDjs?.commitAt || qTb?.commitAt || this.state.commitPolicy;
+    if (commitAt === 'next_bar') return true;
     return finishingPhraseBar >= this.state.active.phraseEndBar;
   }
 
@@ -302,29 +496,56 @@ export class OrbitalStateMachine {
   }
 
   setMacro(key, value) {
-    if (!(key in this.state.macros) || key === 'mode') return;
-    this.state.macros[key] = clamp(value, key === 'swing' ? 0.5 : 0, key === 'swing' ? 0.7 : 1);
-    this.emit();
-  }
-
-  setMacroMode(mode) {
-    if (mode !== 'spring' && mode !== 'latch') return;
-    this.state.macros.mode = mode;
-    if (mode === 'spring') {
-      this.releaseSpringMacros();
-    } else {
+    if (key in this.state.macros && key !== 'mode') {
+      this.state.macros[key] = clamp(value, key === 'swing' ? 0.5 : 0, key === 'swing' ? 0.7 : 1);
+      this.emit();
+      return;
+    }
+    if (key in this.state.tb03.macros && key !== 'mode') {
+      this.state.tb03.macros[key] = clamp(value, 0, 1);
       this.emit();
     }
   }
 
-  releaseSpringMacros() {
+  setMacroMode(mode, deck = this.state.viewDeck) {
+    if (mode !== 'spring' && mode !== 'latch') return;
+    if (deck === 'tb03') {
+      this.state.tb03.macros.mode = mode;
+      if (mode === 'spring') this.releaseSpringMacros('tb03');
+      else this.emit();
+      return;
+    }
+    this.state.macros.mode = mode;
+    if (mode === 'spring') this.releaseSpringMacros('djs');
+    else this.emit();
+  }
+
+  releaseSpringMacros(deck = this.state.viewDeck) {
+    if (deck === 'tb03') {
+      if (this.state.tb03.macros.mode !== 'spring') return;
+      this.state.tb03.macros.cutoff = this.state.tb03.homeMacros.cutoff;
+      this.state.tb03.macros.resonance = this.state.tb03.homeMacros.resonance;
+      this.emit();
+      return;
+    }
     if (this.state.macros.mode !== 'spring') return;
     this.state.macros.warp = 0;
     this.state.macros.swing = this.state.homeMacros.swing;
     this.emit();
   }
 
-  resetMacrosToHome() {
+  resetMacrosToHome(deck = this.state.viewDeck) {
+    if (deck === 'tb03') {
+      const tbBank = this.getActiveTb03Bank();
+      const p = tbBank?.macroPreset;
+      this.state.tb03.macros.rubberScream = p?.rubberScream ?? 0.36;
+      this.state.tb03.macros.tightEcho = p?.tightEcho ?? 0.28;
+      this.state.tb03.macros.cutoff = p?.cutoff ?? 0.38;
+      this.state.tb03.macros.resonance = p?.resonance ?? 0.56;
+      this.state.tb03.stepMods.fill(null);
+      this.emit();
+      return;
+    }
     const bank = this.getActiveBank();
     const preset = bank.energies?.[this.state.active.energy]?.macroPreset;
     this.state.macros.pocketAir = preset?.pocketAir ?? 0.48;
@@ -357,9 +578,6 @@ export class OrbitalStateMachine {
     this.emit();
   }
 
-  /**
-   * Tension modifiers (GHOST FILL, 2B VACUUM, PITCH RISER 4B, RATCHET 1/16->1/32).
-   */
   triggerGhostFill(currentAbsBeat) {
     const nextBeat = Math.ceil(currentAbsBeat + 0.05);
     this.state.tension.ghostFillActiveUntilBeat = nextBeat + 2;
@@ -375,12 +593,11 @@ export class OrbitalStateMachine {
   triggerPitchRiser4B(currentAbsBeat) {
     const nextBarBeat = Math.ceil((currentAbsBeat + 0.1) / 4) * 4;
     if (this.state.tension.riserEndBeat > currentAbsBeat) {
-      // Tapping again cancels armed riser
       this.state.tension.riserStartBeat = -1;
       this.state.tension.riserEndBeat = -1;
     } else {
       this.state.tension.riserStartBeat = nextBarBeat;
-      this.state.tension.riserEndBeat = nextBarBeat + 16; // 4 bars = 16 beats
+      this.state.tension.riserEndBeat = nextBarBeat + 16;
     }
     this.emit();
   }
@@ -401,10 +618,6 @@ export class OrbitalStateMachine {
     this.emit();
   }
 
-  /**
-   * Resolves the exact DJS-1000 MIDI Note (24..72, root = 48) for a track,
-   * incorporating per-step pitchOffset AND Inessa harmonic mode.
-   */
   resolveMidiNote(trackDef, stepPitchOffset = 0) {
     let note = (trackDef.rootNote || 48) + (stepPitchOffset || 0);
     if (typeof trackDef.voiceSlot === 'number' && this.state.harmonicMode !== 'fixed') {
@@ -420,14 +633,29 @@ export class OrbitalStateMachine {
   }
 
   /**
-   * Computes all scheduled Note events for a single 16th-note step (0..15) inside phraseBar (1..16).
-   * Pure & deterministic for a given state snapshot.
+   * Resolves a Roland TB-03 MIDI note (12..108, centered around C2 = 36)
+   * from harmonic chord/scale degree + octave offset, locked to Inessa!
+   */
+  resolveTb03Note(degree = 0, octOffset = 0) {
+    const scale = this.state.harmonicKey.mode === 'major' ? MAJOR_DEGREES : MINOR_DEGREES;
+    let pitchClass = 0;
+    if (this.state.harmonicMode === 'follow_chord') {
+      const pcs = this.state.harmonicKey.voicingPcs;
+      pitchClass = pcs[degree % pcs.length] ?? this.state.harmonicKey.tonicPc;
+    } else if (this.state.harmonicMode === 'tonic') {
+      pitchClass = (this.state.harmonicKey.tonicPc + scale[degree % scale.length]) % 12;
+    } else {
+      pitchClass = MINOR_DEGREES[degree % MINOR_DEGREES.length];
+    }
+    return clamp(this.tb03BaseNote + pitchClass + octOffset * 12, 24, 84);
+  }
+
+  /**
+   * Computes all DJS-1000 scheduled Note events for a 16th-note step (0..15).
    */
   computeStepEvents(stepInBar, phraseBar, absBeat) {
     const t = this.state.tension;
-    if (absBeat < t.vacuumActiveUntilBeat) {
-      return []; // 2-Beat Vacuum hard-gates all triggers
-    }
+    if (absBeat < t.vacuumActiveUntilBeat) return [];
 
     const bank = this.getActiveBank();
     const energyBlock = bank.energies?.[this.state.active.energy];
@@ -438,46 +666,35 @@ export class OrbitalStateMachine {
     const mut = this.state.active.mutationIdx || 0;
     const density = this.state.controls.densityScale;
     const ceiling = this.state.controls.velocityCeiling;
-
-    // Determine tier cutoff from live DENSITY slider
     const maxTier = density < 0.42 ? 1 : density < 0.78 ? 2 : 3;
 
     for (const s of energyBlock.steps) {
       if ((s.tier || 1) > maxTier) continue;
       if (s.barMod && phraseBar % s.barMod !== 0) continue;
 
-      // Deterministic step rotation on non-kick tracks when MUTATE NEXT variation > 0
       const tr = trackById.get(s.track);
       if (!tr) continue;
 
       let effectiveStep = s.step;
-      if (mut > 0 && tr.group !== 'kick') {
+      if (mut > 0 && tr.group !== 'kick' && s.step % 4 !== 0) {
         const shift = mut === 1 ? 2 : mut === 2 ? -1 : 3;
-        // Keep core backbeats anchored while shifting syncopated offbeats
-        if (s.step % 4 !== 0) {
-          effectiveStep = (s.step + shift + 16) % 16;
-        }
+        effectiveStep = (s.step + shift + 16) % 16;
       }
-
       if (effectiveStep !== stepInBar) continue;
 
       const muteGroup = tr.group === 'texture' ? 'tops' : tr.group;
       if (this.state.stemMutes[muteGroup]) continue;
 
-      const note = this.resolveMidiNote(tr, s.pitchOffset || 0);
-      const vel = clamp(Math.min(s.vel, ceiling), 1, 127);
       events.push({
-        channel: tr.track - 1, // DJS-1000 Track 1..16 = MIDI Ch 0..15
+        channel: tr.track - 1,
         track: tr.track,
         group: tr.group,
-        synth: tr.synth,
-        note,
-        velocity: vel,
+        note: this.resolveMidiNote(tr, s.pitchOffset || 0),
+        velocity: clamp(Math.min(s.vel, ceiling), 1, 127),
         durationMs: tr.gateMode ? 110 : 85
       });
     }
 
-    // GHOST FILL overlay: syncopated velocity-ramped pickup hits on Track 13
     const fillTrackId = bank.tensionMap?.ghost_fill?.track || 13;
     const fillTrack = trackById.get(fillTrackId);
     if (fillTrack && !this.state.stemMutes.perc && absBeat < t.ghostFillActiveUntilBeat) {
@@ -487,7 +704,6 @@ export class OrbitalStateMachine {
           channel: fillTrack.track - 1,
           track: fillTrack.track,
           group: 'perc',
-          synth: fillTrack.synth || 'snare',
           note: this.resolveMidiNote(fillTrack, mut > 1 ? 2 : 0),
           velocity: clamp(Math.min(Math.round(ramp), ceiling), 1, 127),
           durationMs: 65
@@ -495,7 +711,6 @@ export class OrbitalStateMachine {
       }
     }
 
-    // 4-BAR PITCH RISER overlay: chromatic rise Note 48 -> 60 across 16 beats
     if (t.riserEndBeat > t.riserStartBeat && absBeat >= t.riserStartBeat && absBeat < t.riserEndBeat) {
       const riserCfg = bank.tensionMap?.pitch_riser || { track: 14, noteStart: 48, noteEnd: 60 };
       const riserTr = trackById.get(riserCfg.track || 14);
@@ -507,7 +722,6 @@ export class OrbitalStateMachine {
           channel: riserTr.track - 1,
           track: riserTr.track,
           group: 'tonal',
-          synth: 'riser',
           note,
           velocity: vel,
           durationMs: 140
@@ -515,23 +729,19 @@ export class OrbitalStateMachine {
       }
     }
 
-    // RATCHET 1/16 -> 1/32 momentary arc
     if (t.ratchetHeld) {
       const ratCfg = bank.tensionMap?.ratchet_arc || { track: 13, rampPitch: 6 };
       const ratTr = trackById.get(ratCfg.track || 13);
       if (ratTr && !this.state.stemMutes.perc) {
         const pitchUp = Math.round(t.ratchetIntensity * (ratCfg.rampPitch || 6));
-        const baseNote = this.resolveMidiNote(ratTr, pitchUp);
-        const vel = clamp(Math.min(Math.round(86 + t.ratchetIntensity * 38), ceiling), 1, 127);
         events.push({
           channel: ratTr.track - 1,
           track: ratTr.track,
           group: 'perc',
-          synth: ratTr.synth || 'snare',
-          note: baseNote,
-          velocity: vel,
+          note: this.resolveMidiNote(ratTr, pitchUp),
+          velocity: clamp(Math.min(Math.round(86 + t.ratchetIntensity * 38), ceiling), 1, 127),
           durationMs: 45,
-          subRetrigger32: t.ratchetIntensity >= 0.52 // Fires both 1/16 and mid-step 1/32 + DJS CC 55/56
+          subRetrigger32: t.ratchetIntensity >= 0.52
         });
       }
     }
@@ -540,8 +750,82 @@ export class OrbitalStateMachine {
   }
 
   /**
-   * Fans out the 4 Orbital Macro Axes into concrete 16-channel DJS-1000 CC packets.
-   * Respects target stem masks ('perc', 'tops', 'texture', 'tonal', 'nonKick', 'all').
+   * Computes the monophonic Roland TB-03 MIDI step event (if any) for stepInBar (0..15).
+   * Velocity >= 100 triggers TB-03 hardware Accent ON; Slide triggers CC 102 + legato overlap.
+   */
+  computeTb03StepEvent(stepInBar, phraseBar, absBeat, stepDurMs = 117) {
+    if (!this.state.tb03.enabled) return null;
+    const t = this.state.tension;
+    if (absBeat < t.vacuumActiveUntilBeat) return null;
+
+    const mod = this.state.tb03.stepMods[stepInBar];
+    if (mod === 'mute') return null;
+
+    const tbBank = this.getActiveTb03Bank();
+    if (!tbBank) return null;
+
+    // Ratchet override on TB-03 when focused on TB-03 deck
+    if (t.ratchetHeld && this.state.viewDeck === 'tb03') {
+      const oct = t.ratchetIntensity > 0.65 ? 1 : 0;
+      return {
+        channel: this.tb03Channel,
+        note: this.resolveTb03Note(0, oct),
+        velocity: 118, // Accent ON
+        accent: true,
+        slide: false,
+        durationMs: Math.max(35, stepDurMs * 0.55)
+      };
+    }
+
+    const energy = this.state.tb03.active.energy;
+    const energyTier = energy === 'light' ? 1 : energy === 'drive' ? 2 : 3;
+    const densityTier = this.state.controls.densityScale < 0.4 ? 1 : this.state.controls.densityScale < 0.75 ? 2 : 3;
+    const maxTier = Math.min(3, Math.max(energyTier, densityTier));
+    const mut = this.state.tb03.active.mutationIdx || 0;
+
+    let matched = null;
+    for (const s of tbBank.steps) {
+      if ((s.tier || 1) > maxTier) continue;
+      let effStep = s.step;
+      if (mut > 0 && s.step % 4 !== 0) {
+        const shift = mut === 1 ? 1 : mut === 2 ? -1 : 2;
+        effStep = (s.step + shift + 16) % 16;
+      }
+      if (effStep === stepInBar) {
+        matched = s;
+        break;
+      }
+    }
+
+    // If user tapped a manual ring pip ('accent' or 'slide') on an empty step, play root pulsing step!
+    if (!matched && (mod === 'accent' || mod === 'slide')) {
+      matched = { step: stepInBar, degree: 0, oct: 0, accent: true, slide: mod === 'slide' };
+    }
+    if (!matched) return null;
+
+    const accent = mod === 'accent' || mod === 'slide' ? true : Boolean(matched.accent || energy === 'peak' && stepInBar % 4 === 2);
+    const slide = mod === 'slide' ? true : Boolean(matched.slide);
+    let oct = matched.oct || 0;
+    if (mut === 3 && stepInBar % 6 === 0) oct = clamp(oct + 1, -1, 1);
+
+    // 4-Bar Riser gently pushes TB-03 up an octave in final 2 bars
+    if (t.riserEndBeat > t.riserStartBeat && absBeat >= t.riserStartBeat + 8 && absBeat < t.riserEndBeat) {
+      oct = clamp(oct + 1, -1, 1);
+    }
+
+    return {
+      channel: this.tb03Channel,
+      note: this.resolveTb03Note(matched.degree || 0, oct),
+      velocity: accent ? 116 : 72, // Roland TB-03 spec: 100-127 = Accent ON, 1-99 = Accent OFF
+      accent,
+      slide,
+      // Slide steps overlap past next 16th attack (+22ms) for authentic TB-03 legato slide
+      durationMs: slide ? stepDurMs + 22 : Math.max(40, stepDurMs * 0.62)
+    };
+  }
+
+  /**
+   * Computes 16-channel DJS-1000 polyphonic CC packets.
    */
   computeMacroCCPackets() {
     const bank = this.getActiveBank();
@@ -557,13 +841,8 @@ export class OrbitalStateMachine {
 
     const evalCurve = (bind, norm) => {
       if (typeof bind.neutral === 'number') {
-        // Bipolar around 0.50 center detent
-        if (norm <= 0.5) {
-          const t = norm / 0.5;
-          return Math.round(bind.min + t * (bind.neutral - bind.min));
-        }
-        const t = (norm - 0.5) / 0.5;
-        return Math.round(bind.neutral + t * (bind.max - bind.neutral));
+        if (norm <= 0.5) return Math.round(bind.min + (norm / 0.5) * (bind.neutral - bind.min));
+        return Math.round(bind.neutral + ((norm - 0.5) / 0.5) * (bind.max - bind.neutral));
       }
       return Math.round(bind.min + norm * (bind.max - bind.min));
     };
@@ -587,24 +866,49 @@ export class OrbitalStateMachine {
       }
     }
 
-    // DJS-1000 Native Sub-Step Hardware Retrigger (CC 55 Count / CC 56 Speed) on Ratchet track
     const ratTrackId = bank.tensionMap?.ratchet_arc?.track || 13;
     const ratActive = this.state.tension.ratchetHeld && this.state.tension.ratchetIntensity >= 0.52;
-    packets.push({
-      channel: ratTrackId - 1,
-      track: ratTrackId,
-      cc: 55, // RETRIGGER CNT
-      value: ratActive ? 2 : 1,
-      label: 'Retrig Count'
-    });
-    packets.push({
-      channel: ratTrackId - 1,
-      track: ratTrackId,
-      cc: 56, // RETRIGGER SPD (1/32)
-      value: ratActive ? 96 : 64,
-      label: 'Retrig Speed'
-    });
+    packets.push({ channel: ratTrackId - 1, track: ratTrackId, cc: 55, value: ratActive ? 2 : 1, label: 'Retrig Count' });
+    packets.push({ channel: ratTrackId - 1, track: ratTrackId, cc: 56, value: ratActive ? 96 : 64, label: 'Retrig Speed' });
 
+    return packets;
+  }
+
+  /**
+   * Computes Roland TB-03 continuous MIDI CC packets (Cutoff CC 74, Reso CC 71,
+   * Env Mod CC 12, Accent CC 16, Overdrive CC 17, Decay CC 75, Delay CC 18/19).
+   */
+  computeTb03MacroCCPackets() {
+    const m = this.state.tb03.macros;
+    const ch = this.tb03Channel;
+    const binds = this.contract.tb03?.macroBindings || {};
+
+    // Optional COUPLE mode lets DJS DARK <-> BITE push TB-03 Cutoff & Scream together!
+    const coupleDelta = this.state.tb03.coupledToDjs ? (this.state.macros.darkBite - 0.5) * 0.75 : 0;
+    const effCutoff = clamp(m.cutoff + coupleDelta, 0, 1);
+    const effScream = clamp(m.rubberScream + Math.max(0, coupleDelta), 0, 1);
+
+    const packets = [
+      { channel: ch, cc: 74, value: Math.round(effCutoff * 127), label: '303 Cutoff' },
+      { channel: ch, cc: 71, value: Math.round(clamp(m.resonance, 0, 1) * 127), label: '303 Reso' }
+    ];
+
+    for (const b of binds.rubberScream || []) {
+      packets.push({
+        channel: ch,
+        cc: b.cc,
+        value: clamp(Math.round(b.min + effScream * (b.max - b.min)), 0, 127),
+        label: b.label
+      });
+    }
+    for (const b of binds.tightEcho || []) {
+      packets.push({
+        channel: ch,
+        cc: b.cc,
+        value: clamp(Math.round(b.min + clamp(m.tightEcho, 0, 1) * (b.max - b.min)), 0, 127),
+        label: b.label
+      });
+    }
     return packets;
   }
 }

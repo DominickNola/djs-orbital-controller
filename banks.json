@@ -1067,5 +1067,245 @@
         "ratchet_arc": { "track": 13, "minRate": "1/16", "maxRate": "1/32", "useHardwareRetrig": true, "rampPitch": 7 }
       }
     }
-  ]
+  ],
+  "tb03": {
+    "midiChannel": 2,
+    "baseNote": 36,
+    "state": {
+      "enabled": true,
+      "coupledToDjs": false,
+      "active": { "role": "back", "bankId": "tb_bubble_01", "energy": "drive" },
+      "queued": { "role": "back", "bankId": "tb_hypno_02", "energy": "heavy", "commitAt": "next_phrase" },
+      "macros": {
+        "rubberScream": 0.36,
+        "tightEcho": 0.28,
+        "cutoff": 0.38,
+        "resonance": 0.56,
+        "mode": "spring"
+      }
+    },
+    "macroBindings": {
+      "rubberScream": [
+        { "cc": 12, "min": 14, "max": 118, "label": "Env Mod" },
+        { "cc": 16, "min": 28, "max": 122, "label": "Accent Level" },
+        { "cc": 17, "min": 0,  "max": 108, "label": "Overdrive" }
+      ],
+      "tightEcho": [
+        { "cc": 75, "min": 16, "max": 114, "label": "Decay" },
+        { "cc": 18, "min": 44, "max": 96,  "label": "Delay Time" },
+        { "cc": 19, "min": 0,  "max": 94,  "label": "Delay Feedback" }
+      ]
+    },
+    "banks": [
+      {
+        "bankId": "tb_bubble_01",
+        "code": "01",
+        "name": "SUB BUBBLE",
+        "subtitle": "Tucked Offbeat Acid Pocket",
+        "role": "back",
+        "macroPreset": { "rubberScream": 0.28, "tightEcho": 0.22, "cutoff": 0.32, "resonance": 0.52 },
+        "steps": [
+          { "step": 2,  "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 1 },
+          { "step": 3,  "degree": 0, "oct": 0,  "accent": false, "slide": true,  "tier": 2 },
+          { "step": 6,  "degree": 2, "oct": 0,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 9,  "degree": 0, "oct": -1, "accent": false, "slide": false, "tier": 2 },
+          { "step": 10, "degree": 1, "oct": 0,  "accent": false, "slide": true,  "tier": 1 },
+          { "step": 11, "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 3 },
+          { "step": 14, "degree": 2, "oct": 0,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 15, "degree": 3, "oct": 0,  "accent": false, "slide": true,  "tier": 3 }
+        ]
+      },
+      {
+        "bankId": "tb_hypno_02",
+        "code": "02",
+        "name": "HYPNO PULSE",
+        "subtitle": "Rolling Minor Polyrhythm",
+        "role": "back",
+        "macroPreset": { "rubberScream": 0.38, "tightEcho": 0.30, "cutoff": 0.40, "resonance": 0.60 },
+        "steps": [
+          { "step": 0,  "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 2 },
+          { "step": 2,  "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 1 },
+          { "step": 3,  "degree": 1, "oct": 0,  "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 5,  "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 2 },
+          { "step": 6,  "degree": 2, "oct": 0,  "accent": false, "slide": false, "tier": 1 },
+          { "step": 8,  "degree": 0, "oct": -1, "accent": false, "slide": true,  "tier": 3 },
+          { "step": 9,  "degree": 0, "oct": 0,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 11, "degree": 3, "oct": 0,  "accent": false, "slide": true,  "tier": 2 },
+          { "step": 12, "degree": 2, "oct": 0,  "accent": false, "slide": false, "tier": 1 },
+          { "step": 14, "degree": 0, "oct": 1,  "accent": true,  "slide": false, "tier": 2 },
+          { "step": 15, "degree": 0, "oct": 0,  "accent": false, "slide": true,  "tier": 3 }
+        ]
+      },
+      {
+        "bankId": "tb_ghost_03",
+        "code": "03",
+        "name": "GHOST SQUELCH",
+        "subtitle": "Sparse Dub-Techno Call",
+        "role": "back",
+        "macroPreset": { "rubberScream": 0.32, "tightEcho": 0.48, "cutoff": 0.35, "resonance": 0.64 },
+        "steps": [
+          { "step": 3,  "degree": 0, "oct": 0, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 4,  "degree": 1, "oct": 0, "accent": false, "slide": false, "tier": 1 },
+          { "step": 7,  "degree": 2, "oct": 0, "accent": false, "slide": false, "tier": 2 },
+          { "step": 11, "degree": 0, "oct": 1, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 12, "degree": 3, "oct": 0, "accent": false, "slide": false, "tier": 2 },
+          { "step": 15, "degree": 0, "oct": 0, "accent": false, "slide": true,  "tier": 3 }
+        ]
+      },
+      {
+        "bankId": "tb_percolate_04",
+        "code": "04",
+        "name": "PERCOLATOR",
+        "subtitle": "Dry Rubber 16th Ghost",
+        "role": "back",
+        "macroPreset": { "rubberScream": 0.25, "tightEcho": 0.16, "cutoff": 0.34, "resonance": 0.48 },
+        "steps": [
+          { "step": 1,  "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 1 },
+          { "step": 2,  "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 2 },
+          { "step": 4,  "degree": 2, "oct": -1, "accent": false, "slide": true,  "tier": 2 },
+          { "step": 6,  "degree": 0, "oct": 0,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 7,  "degree": 1, "oct": 0,  "accent": false, "slide": false, "tier": 3 },
+          { "step": 9,  "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 1 },
+          { "step": 11, "degree": 2, "oct": 0,  "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 13, "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 2 },
+          { "step": 14, "degree": 3, "oct": 0,  "accent": false, "slide": false, "tier": 1 }
+        ]
+      },
+      {
+        "bankId": "tb_chord_05",
+        "code": "05",
+        "name": "INESSA ARPEGGIO",
+        "subtitle": "4-Voice Corridor Tracker",
+        "role": "back",
+        "macroPreset": { "rubberScream": 0.42, "tightEcho": 0.40, "cutoff": 0.44, "resonance": 0.58 },
+        "steps": [
+          { "step": 0,  "degree": 0, "oct": 0, "accent": false, "slide": false, "tier": 2 },
+          { "step": 2,  "degree": 1, "oct": 0, "accent": false, "slide": true,  "tier": 1 },
+          { "step": 4,  "degree": 2, "oct": 0, "accent": true,  "slide": false, "tier": 1 },
+          { "step": 6,  "degree": 3, "oct": 0, "accent": false, "slide": true,  "tier": 1 },
+          { "step": 8,  "degree": 0, "oct": 1, "accent": true,  "slide": false, "tier": 2 },
+          { "step": 10, "degree": 3, "oct": 0, "accent": false, "slide": false, "tier": 1 },
+          { "step": 12, "degree": 2, "oct": 0, "accent": false, "slide": true,  "tier": 2 },
+          { "step": 14, "degree": 1, "oct": 0, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 15, "degree": 0, "oct": 0, "accent": false, "slide": false, "tier": 3 }
+        ]
+      },
+      {
+        "bankId": "tb_phuture_11",
+        "code": "11",
+        "name": "PHUTURE 303",
+        "subtitle": "Classic Chicago Acid Lead",
+        "role": "lead",
+        "macroPreset": { "rubberScream": 0.72, "tightEcho": 0.44, "cutoff": 0.66, "resonance": 0.80 },
+        "steps": [
+          { "step": 0,  "degree": 0, "oct": 0,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 1,  "degree": 0, "oct": 0,  "accent": false, "slide": true,  "tier": 2 },
+          { "step": 2,  "degree": 0, "oct": 1,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 3,  "degree": 1, "oct": 0,  "accent": false, "slide": true,  "tier": 1 },
+          { "step": 4,  "degree": 0, "oct": -1, "accent": false, "slide": false, "tier": 1 },
+          { "step": 6,  "degree": 2, "oct": 0,  "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 7,  "degree": 3, "oct": 0,  "accent": false, "slide": false, "tier": 2 },
+          { "step": 8,  "degree": 0, "oct": 0,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 10, "degree": 0, "oct": 1,  "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 11, "degree": 2, "oct": 0,  "accent": false, "slide": false, "tier": 1 },
+          { "step": 12, "degree": 1, "oct": 0,  "accent": false, "slide": true,  "tier": 2 },
+          { "step": 13, "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 3 },
+          { "step": 14, "degree": 3, "oct": 0,  "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 15, "degree": 0, "oct": 1,  "accent": true,  "slide": true,  "tier": 2 }
+        ]
+      },
+      {
+        "bankId": "tb_warehouse_12",
+        "code": "12",
+        "name": "HARD WAREHOUSE",
+        "subtitle": "Relentless Overdrive 16ths",
+        "role": "lead",
+        "macroPreset": { "rubberScream": 0.84, "tightEcho": 0.36, "cutoff": 0.72, "resonance": 0.84 },
+        "steps": [
+          { "step": 0,  "degree": 0, "oct": -1, "accent": true,  "slide": false, "tier": 1 },
+          { "step": 1,  "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 1 },
+          { "step": 2,  "degree": 0, "oct": 1,  "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 3,  "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 1 },
+          { "step": 4,  "degree": 1, "oct": 0,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 5,  "degree": 0, "oct": 0,  "accent": false, "slide": true,  "tier": 2 },
+          { "step": 6,  "degree": 2, "oct": 0,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 7,  "degree": 0, "oct": 1,  "accent": false, "slide": true,  "tier": 2 },
+          { "step": 8,  "degree": 0, "oct": -1, "accent": true,  "slide": false, "tier": 1 },
+          { "step": 9,  "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 2 },
+          { "step": 10, "degree": 3, "oct": 0,  "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 11, "degree": 2, "oct": 0,  "accent": false, "slide": false, "tier": 1 },
+          { "step": 12, "degree": 1, "oct": 0,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 13, "degree": 0, "oct": 0,  "accent": false, "slide": true,  "tier": 3 },
+          { "step": 14, "degree": 0, "oct": 1,  "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 15, "degree": 2, "oct": 1,  "accent": true,  "slide": true,  "tier": 2 }
+        ]
+      },
+      {
+        "bankId": "tb_octave_13",
+        "code": "13",
+        "name": "OCTAVE SLASHER",
+        "subtitle": "2-Octave Resonant Whip",
+        "role": "lead",
+        "macroPreset": { "rubberScream": 0.78, "tightEcho": 0.50, "cutoff": 0.68, "resonance": 0.88 },
+        "steps": [
+          { "step": 0,  "degree": 0, "oct": -1, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 1,  "degree": 0, "oct": 1,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 3,  "degree": 0, "oct": 0,  "accent": false, "slide": false, "tier": 1 },
+          { "step": 4,  "degree": 0, "oct": -1, "accent": false, "slide": true,  "tier": 1 },
+          { "step": 5,  "degree": 2, "oct": 1,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 7,  "degree": 1, "oct": 0,  "accent": false, "slide": true,  "tier": 2 },
+          { "step": 8,  "degree": 0, "oct": -1, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 9,  "degree": 0, "oct": 1,  "accent": true,  "slide": false, "tier": 1 },
+          { "step": 11, "degree": 3, "oct": 0,  "accent": false, "slide": true,  "tier": 1 },
+          { "step": 12, "degree": 2, "oct": 0,  "accent": true,  "slide": false, "tier": 2 },
+          { "step": 14, "degree": 0, "oct": 1,  "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 15, "degree": 1, "oct": 1,  "accent": false, "slide": true,  "tier": 3 }
+        ]
+      },
+      {
+        "bankId": "tb_break_14",
+        "code": "14",
+        "name": "ACID BREAK",
+        "subtitle": "Syncopated Slide Stabs",
+        "role": "lead",
+        "macroPreset": { "rubberScream": 0.74, "tightEcho": 0.56, "cutoff": 0.64, "resonance": 0.78 },
+        "steps": [
+          { "step": 0,  "degree": 0, "oct": 0, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 1,  "degree": 1, "oct": 1, "accent": true,  "slide": false, "tier": 1 },
+          { "step": 6,  "degree": 2, "oct": 0, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 7,  "degree": 0, "oct": 1, "accent": false, "slide": false, "tier": 1 },
+          { "step": 9,  "degree": 3, "oct": 0, "accent": false, "slide": true,  "tier": 2 },
+          { "step": 10, "degree": 0, "oct": 0, "accent": true,  "slide": false, "tier": 1 },
+          { "step": 13, "degree": 1, "oct": 0, "accent": false, "slide": true,  "tier": 2 },
+          { "step": 14, "degree": 2, "oct": 1, "accent": true,  "slide": true,  "tier": 1 }
+        ]
+      },
+      {
+        "bankId": "tb_screamer_15",
+        "code": "15",
+        "name": "PEAK SCREAMER",
+        "subtitle": "Full Resonance Climax Line",
+        "role": "lead",
+        "macroPreset": { "rubberScream": 0.92, "tightEcho": 0.60, "cutoff": 0.80, "resonance": 0.92 },
+        "steps": [
+          { "step": 0,  "degree": 0, "oct": 0, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 1,  "degree": 0, "oct": 1, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 2,  "degree": 1, "oct": 1, "accent": false, "slide": false, "tier": 1 },
+          { "step": 3,  "degree": 0, "oct": 0, "accent": false, "slide": true,  "tier": 1 },
+          { "step": 4,  "degree": 2, "oct": 0, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 5,  "degree": 2, "oct": 1, "accent": true,  "slide": false, "tier": 1 },
+          { "step": 6,  "degree": 1, "oct": 0, "accent": false, "slide": false, "tier": 2 },
+          { "step": 7,  "degree": 0, "oct": 1, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 8,  "degree": 0, "oct": 0, "accent": true,  "slide": false, "tier": 1 },
+          { "step": 9,  "degree": 3, "oct": 0, "accent": false, "slide": true,  "tier": 1 },
+          { "step": 10, "degree": 3, "oct": 1, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 11, "degree": 2, "oct": 1, "accent": false, "slide": false, "tier": 1 },
+          { "step": 12, "degree": 1, "oct": 0, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 13, "degree": 0, "oct": 1, "accent": true,  "slide": false, "tier": 2 },
+          { "step": 14, "degree": 3, "oct": 1, "accent": true,  "slide": true,  "tier": 1 },
+          { "step": 15, "degree": 0, "oct": 1, "accent": true,  "slide": true,  "tier": 1 }
+        ]
+      }
+    ]
+  }
 }
