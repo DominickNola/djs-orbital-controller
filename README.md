@@ -1,4 +1,5 @@
 # DJS-1000 + TB-03 + HYDRASYNTH // ORBITAL CONSOLE `V2.3`
+<img width="2160" height="1309" alt="IMG_3327" src="https://github.com/user-attachments/assets/42772d15-2827-41a8-a132-8b5cbd3d77a3" />
 
 Lean, zero-audio-bloat, single-screen dark-mode touchscreen MIDI hub (`index.html` + `banks.json`) that drives a **Pioneer DJS-1000**, a **Roland Boutique TB-03**, and an **ASM Hydrasynth Deluxe** in sub-millisecond lockstep from **CDJ-3000 Pro DJ Link** telemetry and **Inessa** 4-voice harmony.
 
