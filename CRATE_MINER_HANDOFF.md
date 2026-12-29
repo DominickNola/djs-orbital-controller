@@ -8,18 +8,22 @@
 
 **Yes — making the Crate Miner a separate standalone browser GUI app is the exact right architecture:**
 1. **Orbital stays a pure, zero-bloat live instrument:** [`djs-orbital-controller`](https://github.com/DominickNola/djs-orbital-controller) remains a single-screen, sub-millisecond performance console (`index.html` + `banks.json`) with zero file-parsing bloat, zero audio hosting, and zero extra tabs.
-2. **Untouched Loopmasters folder structure:** All Loopmasters packs stay **100% untouched** in their original single parent directory on disk. The Crate Miner opens that parent folder **read-only** via the browser File System Access API (`window.showDirectoryPicker()` / directory drag-and-drop fallback).
+2. **Dual Source Library Support (Read-Only):**
+   - **Untouched Loopmasters Sample Packs:** Opens the single parent Loopmasters directory **read-only** (`window.showDirectoryPicker()`) — mining `.mid` files, `.wav` top/perc loops, and `.wav` one-shots without altering a single file on disk.
+   - **Standalone MIDI Drum & Acid Data Libraries:** Also scans pure `.mid` groove/drum/303 collections (GM drum libraries, MPC/house/techno MIDI folders with zero `.wav` files required) directly into playable Orbital crates that drive whatever Scene kit is currently loaded on the DJS-1000.
 3. **Zero AI, 100% deterministic DSP & MIDI extraction:** Every groove, ghost-note micro-timing offset, 4-stage energy curve (`LIGHT → DRIVE → HEAVY → PEAK`), Inessa harmonic degree, and TB-03 `ACCENT`/`SLIDE` flag is extracted deterministically from `.mid` and `.wav` files.
-4. **Instant bridge to Orbital `v2.2`:** Orbital `v2.2` already implements the complete **Crate Receiver**:
+4. **Instant bridge to Orbital `v2.2` + Clean DJS-1000 USB Timbre Kits:**
    - **Live Zero-File Push** over `BroadcastChannel('orbital-crate')` when both apps are open on the Mac mini M2 (`localhost`).
    - **1-Tap File Load / Drag-and-Drop** of exported `<crate-name>.orbital.json` files via Orbital's header **`CRATE:`** button (works on iPad Safari, GitHub Pages, and offline).
+   - **1-Click DJS-1000 USB Scene Kit Builder:** When you want to swap hardware timbres on the DJS-1000, exports clean, DJS-compliant `24-bit / 44.1 kHz` 16-pad `.wav` Scene folders ready for your DJS-1000 USB stick / Pioneer **DJS-TSP Project Creator**.
 
 ```mermaid
 flowchart LR
-  LM["Loopmasters Root Folder\n(Untouched Packs: MIDI + WAV)"] -->|"Read-Only Scan\nshowDirectoryPicker()"| MINER["Loopmasters Crate Miner\n(Standalone Browser GUI)"]
+  LM["Loopmasters Root Folder\n(Untouched Packs: MIDI + WAV)"] -->|"Read-Only Scan"| MINER["Orbital Crate Miner\n(Standalone Browser GUI)"]
+  MIDI["MIDI Drum & 303 Library\n(Pure .mid Groove Folders)"] -->|"Read-Only Scan"| MINER
   MINER -->|"Live Push:\nBroadcastChannel('orbital-crate')"| ORB["Orbital Console v2.2\n(DJS-1000 + Roland TB-03)"]
-  MINER -->|"Export File:\n<pack>.orbital.json"| ORB
-  MINER -.->|"Optional USB Prep:\n16 WAVs per Scene"| USB["DJS-1000 USB Drive\n(/ORBITAL_SCENES/SCENE_01..16)"]
+  MINER -->|"Export File:\n<crate>.orbital.json"| ORB
+  MINER -->|"Timbre Kit Export:\n24-bit 44.1kHz 16-Pad WAVs"| USB["DJS-1000 USB Drive\n(/ORBITAL_SCENES/SCENE_01..15)"]
 ```
 
 ---
@@ -380,14 +384,35 @@ Loopmasters packs frequently include stem variations of the same loop (`Full`, `
 
 ---
 
-## 6. Recommended Companion GUI UX (Keep It Focused)
+## 6. DJS-1000 USB Timbre Kit Exporter (`16-Pad Scene WAV Stager`)
+
+When mining a Loopmasters sample pack (as opposed to a pure `.mid`-only drum library), the Crate Miner must also make **swapping hardware timbres on the DJS-1000 effortless**:
+
+1. **Automatic 16-Pad One-Shot Matching:**
+   - Select the cleanest one-shot `.wav` hit per slot from the pack's `Drum Hits` / `One Shots` / `Synth Shots` subfolders matching Orbital's **16-Track Stem Slot Convention** (Section 3.2):
+     - `01_Kick.wav`, `02_SubTom.wav` *(populated only for `LEAD` Scenes `11–15`; omitted in `BACK` Scenes `01–05`)*
+     - `03_Rimshot.wav`, `04_ClapSnare.wav`, `05_LowPerc.wav`, `06_HighWood.wav`
+     - `07_ClosedHat.wav`, `08_Shaker.wav`, `09_OpenHat.wav`, `10_Ride.wav`
+     - `11_TextureAir.wav`, `12_FoleyGrain.wav`
+     - `13_GhostRollSnare.wav`, `14_Riser4Bar.wav`
+     - `15_ChordStabLow.wav`, `16_ChordStabHigh.wav` *(with `track.rootNote` calibrated from the filename key via Section 4.5!)*
+2. **Critical Pioneer DJS-1000 WAV Format Compliance (`16/24-bit, 44.1 kHz PCM`):**
+   - The DJS-1000 hardware strictly requires **uncompressed `16-bit` or `24-bit` PCM `.wav` (`44.1 kHz` native)** — it **rejects `32-bit float` WAVs** (`"Unsupported File Format"`), which are common in newer Loopmasters packs.
+   - During USB Kit Export, inspect every selected `.wav` header (`audioFormat === 3` IEEE float, `bitsPerSample > 24`, or `sampleRate !== 44100`) and **automatically transcode/resample non-compliant hits to clean `24-bit / 44.1 kHz` PCM `.wav`** (with leading silence trimmed to `< 1.5ms` so hits fire tight on Beat 1).
+3. **Direct USB Folder Write (or `.zip` Bundle):**
+   - Write `/ORBITAL_SCENES/SCENE_01_<PACK>/03_Rimshot.wav ... 16_ChordStabHigh.wav` directly to a user-picked output directory / DJS-1000 USB drive via `showDirectoryPicker({ mode: 'readwrite' })` (with single-file `.zip` download fallback) ready to drop straight into Pioneer's **DJS-TSP Project Creator** or assign on the DJS-1000 touchscreen.
+
+---
+
+## 7. Recommended Companion GUI UX (Keep It Focused)
 
 1. **Dark Matte Booth Aesthetic:** Match Orbital's palette (`#0e1013` chassis, `#f0a33a` Amber, `#3bc4f2` Cyan, `#e8cf4c` Acid Yellow) so the two apps feel like sibling hardware tools.
-2. **3-Column Layout (Zero Audio Bloat Required):**
-   - **Left Pane — Pack Library:** `OPEN LOOPMASTERS FOLDER` button → lists every discovered Loopmasters pack with counts (`MIDI`, `Top/Perc WAV`, `Bass`, `One-Shots`) and 1-click `MINE PACK` or multi-pack curation.
-   - **Center Pane — Crate Slot Matrix (`BACK 01–05` / `LEAD 11–15`):** Visual 16/32-step groove lane preview showing `microOffset` pocket timing ticks, swing percentage, and `[DJS-1000 | TB-03]` view toggle so you can swap or lock favorite mined loops into slots `01–05` and `11–15`.
-   - **Right Pane — Orbital Bridge & USB Prep:**
+2. **3-Column Layout:**
+   - **Left Pane — Source Library (`LOOPMASTERS PACKS` + `MIDI DRUM LIBRARIES`):** Buttons to mount the untouched Loopmasters root folder and/or any standalone MIDI drum/acid folder → lists packs/collections with `MIDI`, `Loop WAV`, and `One-Shot WAV` badges and 1-click `MINE CRATE`.
+   - **Center Pane — Crate Slot Matrix (`BACK 01–05` / `LEAD 11–15`):** Visual 16/32-step groove lane preview showing `microOffset` pocket timing ticks, swing percentage, matched 16-pad sample names, and `[DJS-1000 | TB-03]` view toggle so you can curate or swap mined patterns across slots `01–05` and `11–15`.
+   - **Right Pane — Orbital Bridge & DJS-1000 Timbre Kit Export:**
      - Live `ORBITAL LINK` status indicator (`PING_ORBITAL` / `ORBITAL_READY`).
-     - **`BEAM CRATE TO ORBITAL`** button (fires `LOAD_CRATE` over `BroadcastChannel('orbital-crate')` and displays Orbital's `CRATE_LOADED` confirmation).
-     - **`EXPORT .ORBITAL.JSON`** button (downloads `<crate>.orbital.json` for iPad / GitHub Pages / offline archiving).
-     - *(Optional Bonus)* **`EXPORT DJS-1000 SCENE WAV FOLDERS`** (stages the 16 matched one-shots per bank into `/ORBITAL_SCENES/SCENE_01_<NAME>/01_Kick.wav .. 16_StabHigh.wav` for fast USB thumb-drive loading on the DJS-1000).
+     - **`BEAM CRATE TO ORBITAL`** (fires `LOAD_CRATE` over `BroadcastChannel('orbital-crate')` for instant rhythm/acid swaps using whatever kit is currently on the DJS).
+     - **`EXPORT .ORBITAL.JSON`** (downloads `<crate>.orbital.json` for iPad / GitHub Pages / set archiving).
+     - **`EXPORT DJS-1000 USB SCENE KITS`** (stages `24-bit / 44.1 kHz`-verified 16-pad `.wav` Scene folders when you want to load fresh pack timbres onto your DJS-1000 USB stick).
+
