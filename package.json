@@ -1,0 +1,23 @@
+{
+  "name": "djs-orbital-controller",
+  "version": "2.0.0",
+  "description": "DJS-1000 Orbital Phrase & Macro Controller — CDJ-3000 Pro DJ Link Synced Touchscreen Arranger, 16-Channel Polyphonic DSP Macro Engine & Inessa Harmonic Follower",
+  "type": "module",
+  "scripts": {
+    "start": "node server/serve.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "pioneer-dj",
+    "djs-1000",
+    "cdj-3000",
+    "pro-dj-link",
+    "webmidi",
+    "touchscreen",
+    "inessa"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT"
+}

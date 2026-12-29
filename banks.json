@@ -1,0 +1,1071 @@
+{
+  "schemaVersion": "2.0",
+  "clock": {
+    "wsUrl": "ws://localhost:8090",
+    "phaseOffsetMs": -4,
+    "fallbackBpm": 128.0,
+    "scenePreCommitMs": 35
+  },
+  "state": {
+    "active": {
+      "role": "back",
+      "bankId": "warehouse_01",
+      "energy": "drive",
+      "phraseStartBar": 1,
+      "phraseEndBar": 16
+    },
+    "queued": {
+      "role": "back",
+      "bankId": "organic_02",
+      "energy": "heavy",
+      "phraseStartBar": 1,
+      "phraseEndBar": 16,
+      "commitAt": "next_phrase"
+    },
+    "leadArmed": false,
+    "harmonicMode": "follow_chord",
+    "harmonicKey": {
+      "tonicPc": 0,
+      "tonicName": "C",
+      "mode": "minor",
+      "voicingPcs": [0, 3, 7, 10]
+    },
+    "stemMutes": {
+      "kick": false,
+      "perc": false,
+      "tops": false,
+      "tonal": false
+    },
+    "controls": {
+      "densityScale": 0.72,
+      "velocityCeiling": 114
+    },
+    "macros": {
+      "pocketAir": 0.48,
+      "darkBite": 0.50,
+      "warp": 0.18,
+      "swing": 0.54,
+      "mode": "spring"
+    }
+  },
+  "macroBindings": {
+    "pocketAir": [
+      { "targets": "perc",    "cc": 27, "min": 0,  "max": 28,  "label": "Amp Attack" },
+      { "targets": "perc",    "cc": 28, "min": 12, "max": 88,  "label": "Amp Hold" },
+      { "targets": "perc",    "cc": 29, "min": 14, "max": 102, "label": "Amp Release" },
+      { "targets": "tops",    "cc": 29, "min": 10, "max": 92,  "label": "Top Tail" }
+    ],
+    "darkBite": [
+      { "targets": "nonKick", "cc": 46, "min": 18, "max": 127, "neutral": 74, "label": "FX1 Filter Cutoff" },
+      { "targets": "nonKick", "cc": 47, "min": 12, "max": 84,  "neutral": 32, "label": "FX1 Resonance" },
+      { "targets": "tops",    "cc": 48, "min": 0,  "max": 94,  "neutral": 18, "label": "FX1 Lo-Fi / Drive" },
+      { "targets": "tonal",   "cc": 17, "min": 6,  "max": 96,  "neutral": 26, "label": "Aux Delay Send" }
+    ],
+    "warp": [
+      { "targets": "texture", "cc": 21, "min": 0,   "max": 98,  "label": "Sample Start Scrub" },
+      { "targets": "texture", "cc": 23, "min": 127, "max": 22,  "label": "Grain Loop Length" },
+      { "targets": "texture", "cc": 61, "min": 64,  "max": 120, "label": "Synced LFO Depth" }
+    ]
+  },
+  "banks": [
+    {
+      "bankId": "warehouse_01",
+      "code": "01",
+      "name": "WAREHOUSE",
+      "subtitle": "909 Tops & Metal Pocket",
+      "role": "back",
+      "djsScene": 0,
+      "tracks": [
+        { "track": 3,  "group": "perc",    "synth": "rim",    "label": "Industrial Rim", "rootNote": 48, "baseVel": 94,  "fx1Type": "HPF" },
+        { "track": 4,  "group": "perc",    "synth": "tom",    "label": "Concrete Tom",   "rootNote": 48, "baseVel": 88,  "fx1Type": "OVERDRIVE" },
+        { "track": 7,  "group": "tops",    "synth": "chat",   "label": "909 Closed Hat", "rootNote": 48, "baseVel": 82,  "fx1Type": "HPF" },
+        { "track": 8,  "group": "tops",    "synth": "ohat",   "label": "909 Open Hat",   "rootNote": 48, "baseVel": 92,  "fx1Type": "LO-FI" },
+        { "track": 11, "group": "texture", "synth": "grain",  "label": "Anvil Grain",    "rootNote": 48, "baseVel": 76,  "fx1Type": "LPF" },
+        { "track": 13, "group": "perc",    "synth": "snare",  "label": "Ghost 909 Snr",  "rootNote": 48, "baseVel": 104, "fx1Type": "OVERDRIVE" },
+        { "track": 14, "group": "tonal",   "synth": "riser",  "label": "4B Noise Riser", "rootNote": 48, "baseVel": 102, "fx1Type": "HPF", "gateMode": true },
+        { "track": 15, "group": "tonal",   "synth": "stab",   "label": "Warehouse Chord","rootNote": 48, "baseVel": 90,  "fx1Type": "DELAY", "voiceSlot": 0 },
+        { "track": 16, "group": "tonal",   "synth": "pluck",  "label": "3rd Alloy Ping", "rootNote": 48, "baseVel": 80,  "fx1Type": "LPF",   "voiceSlot": 1 }
+      ],
+      "energies": {
+        "light": {
+          "density": 0.35,
+          "macroPreset": { "pocketAir": 0.24, "darkBite": 0.38 },
+          "steps": [
+            { "track": 7, "step": 2,  "vel": 78, "tier": 1 },
+            { "track": 7, "step": 6,  "vel": 76, "tier": 1 },
+            { "track": 7, "step": 10, "vel": 80, "tier": 1 },
+            { "track": 7, "step": 14, "vel": 78, "tier": 1 },
+            { "track": 3, "step": 12, "vel": 84, "tier": 2 }
+          ]
+        },
+        "drive": {
+          "density": 0.65,
+          "macroPreset": { "pocketAir": 0.48, "darkBite": 0.50 },
+          "steps": [
+            { "track": 7,  "step": 0,  "vel": 70, "tier": 2 },
+            { "track": 7,  "step": 2,  "vel": 84, "tier": 1 },
+            { "track": 8,  "step": 2,  "vel": 88, "tier": 1 },
+            { "track": 7,  "step": 4,  "vel": 68, "tier": 2 },
+            { "track": 8,  "step": 6,  "vel": 90, "tier": 1 },
+            { "track": 3,  "step": 7,  "vel": 82, "tier": 2 },
+            { "track": 8,  "step": 10, "vel": 90, "tier": 1 },
+            { "track": 11, "step": 11, "vel": 76, "tier": 2 },
+            { "track": 3,  "step": 12, "vel": 94, "tier": 1 },
+            { "track": 8,  "step": 14, "vel": 92, "tier": 1 },
+            { "track": 15, "step": 14, "vel": 86, "tier": 3, "barMod": 2 }
+          ]
+        },
+        "heavy": {
+          "density": 0.85,
+          "macroPreset": { "pocketAir": 0.66, "darkBite": 0.66 },
+          "steps": [
+            { "track": 7,  "step": 0,  "vel": 76, "tier": 1 },
+            { "track": 7,  "step": 1,  "vel": 62, "tier": 3 },
+            { "track": 8,  "step": 2,  "vel": 94, "tier": 1 },
+            { "track": 4,  "step": 3,  "vel": 86, "tier": 2 },
+            { "track": 3,  "step": 4,  "vel": 92, "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 94, "tier": 1 },
+            { "track": 11, "step": 7,  "vel": 80, "tier": 2 },
+            { "track": 4,  "step": 9,  "vel": 88, "tier": 2 },
+            { "track": 8,  "step": 10, "vel": 96, "tier": 1 },
+            { "track": 3,  "step": 12, "vel": 98, "tier": 1 },
+            { "track": 8,  "step": 14, "vel": 96, "tier": 1 },
+            { "track": 15, "step": 6,  "vel": 90, "tier": 2, "barMod": 2 },
+            { "track": 16, "step": 15, "vel": 82, "tier": 3 }
+          ]
+        },
+        "peak": {
+          "density": 1.00,
+          "macroPreset": { "pocketAir": 0.82, "darkBite": 0.82 },
+          "steps": [
+            { "track": 7,  "step": 0,  "vel": 82, "tier": 1 },
+            { "track": 7,  "step": 1,  "vel": 68, "tier": 2 },
+            { "track": 8,  "step": 2,  "vel": 102,"tier": 1 },
+            { "track": 4,  "step": 3,  "vel": 92, "tier": 1 },
+            { "track": 3,  "step": 4,  "vel": 98, "tier": 1 },
+            { "track": 7,  "step": 5,  "vel": 72, "tier": 2 },
+            { "track": 8,  "step": 6,  "vel": 104,"tier": 1 },
+            { "track": 11, "step": 7,  "vel": 86, "tier": 2 },
+            { "track": 7,  "step": 8,  "vel": 80, "tier": 1 },
+            { "track": 4,  "step": 9,  "vel": 92, "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 104,"tier": 1 },
+            { "track": 15, "step": 11, "vel": 94, "tier": 1 },
+            { "track": 3,  "step": 12, "vel": 104,"tier": 1 },
+            { "track": 13, "step": 13, "vel": 78, "tier": 2 },
+            { "track": 8,  "step": 14, "vel": 106,"tier": 1 },
+            { "track": 16, "step": 15, "vel": 92, "tier": 1 }
+          ]
+        }
+      },
+      "tensionMap": {
+        "ghost_fill":  { "track": 13, "quantize": "next_beat" },
+        "vacuum_2b":   { "action": "gate_silence", "beats": 2 },
+        "pitch_riser": { "track": 14, "quantize": "next_bar", "bars": 4, "noteStart": 48, "noteEnd": 60 },
+        "ratchet_arc": { "track": 13, "minRate": "1/16", "maxRate": "1/32", "useHardwareRetrig": true, "rampPitch": 5 }
+      }
+    },
+    {
+      "bankId": "organic_02",
+      "code": "02",
+      "name": "ORGANIC",
+      "subtitle": "Wood, Conga & Shaker Air",
+      "role": "back",
+      "djsScene": 1,
+      "tracks": [
+        { "track": 3,  "group": "perc",    "synth": "wood",   "label": "Clave Wood",     "rootNote": 48, "baseVel": 90,  "fx1Type": "HPF" },
+        { "track": 5,  "group": "perc",    "synth": "conga",  "label": "Tuned Conga",    "rootNote": 48, "baseVel": 94,  "fx1Type": "LPF" },
+        { "track": 7,  "group": "tops",    "synth": "shaker", "label": "Silk Shaker",    "rootNote": 48, "baseVel": 78,  "fx1Type": "HPF" },
+        { "track": 9,  "group": "tops",    "synth": "chat",   "label": "Brush Tick",     "rootNote": 48, "baseVel": 76,  "fx1Type": "LPF" },
+        { "track": 11, "group": "texture", "synth": "grain",  "label": "Foley Rain",     "rootNote": 48, "baseVel": 72,  "fx1Type": "LPF" },
+        { "track": 13, "group": "perc",    "synth": "snare",  "label": "Brush Rim Roll", "rootNote": 48, "baseVel": 100, "fx1Type": "DELAY" },
+        { "track": 14, "group": "tonal",   "synth": "riser",  "label": "Wind Swell 4B",  "rootNote": 48, "baseVel": 98,  "fx1Type": "HPF", "gateMode": true },
+        { "track": 15, "group": "tonal",   "synth": "pluck",  "label": "Marimba Root",   "rootNote": 48, "baseVel": 88,  "fx1Type": "DELAY", "voiceSlot": 0 },
+        { "track": 16, "group": "tonal",   "synth": "stab",   "label": "Warm Rhodes 5th","rootNote": 48, "baseVel": 82,  "fx1Type": "LPF",   "voiceSlot": 2 }
+      ],
+      "energies": {
+        "light": {
+          "density": 0.35,
+          "macroPreset": { "pocketAir": 0.30, "darkBite": 0.42 },
+          "steps": [
+            { "track": 7, "step": 2,  "vel": 74, "tier": 1 },
+            { "track": 3, "step": 3,  "vel": 82, "tier": 1 },
+            { "track": 7, "step": 6,  "vel": 76, "tier": 1 },
+            { "track": 7, "step": 10, "vel": 74, "tier": 1 },
+            { "track": 5, "step": 11, "vel": 84, "tier": 2 },
+            { "track": 7, "step": 14, "vel": 78, "tier": 1 }
+          ]
+        },
+        "drive": {
+          "density": 0.65,
+          "macroPreset": { "pocketAir": 0.52, "darkBite": 0.50 },
+          "steps": [
+            { "track": 7,  "step": 0,  "vel": 66, "tier": 2 },
+            { "track": 7,  "step": 2,  "vel": 84, "tier": 1 },
+            { "track": 3,  "step": 3,  "vel": 88, "tier": 1 },
+            { "track": 5,  "step": 6,  "vel": 92, "tier": 1 },
+            { "track": 7,  "step": 6,  "vel": 82, "tier": 1 },
+            { "track": 3,  "step": 9,  "vel": 84, "tier": 2 },
+            { "track": 7,  "step": 10, "vel": 84, "tier": 1 },
+            { "track": 5,  "step": 11, "vel": 94, "tier": 1, "pitchOffset": 3 },
+            { "track": 11, "step": 13, "vel": 72, "tier": 2 },
+            { "track": 7,  "step": 14, "vel": 86, "tier": 1 },
+            { "track": 15, "step": 14, "vel": 84, "tier": 2, "barMod": 2 }
+          ]
+        },
+        "heavy": {
+          "density": 0.85,
+          "macroPreset": { "pocketAir": 0.70, "darkBite": 0.62 },
+          "steps": [
+            { "track": 7,  "step": 0,  "vel": 74, "tier": 1 },
+            { "track": 9,  "step": 1,  "vel": 64, "tier": 3 },
+            { "track": 7,  "step": 2,  "vel": 88, "tier": 1 },
+            { "track": 3,  "step": 3,  "vel": 92, "tier": 1 },
+            { "track": 5,  "step": 4,  "vel": 86, "tier": 2 },
+            { "track": 7,  "step": 6,  "vel": 90, "tier": 1 },
+            { "track": 5,  "step": 7,  "vel": 92, "tier": 1, "pitchOffset": 5 },
+            { "track": 3,  "step": 9,  "vel": 88, "tier": 1 },
+            { "track": 7,  "step": 10, "vel": 90, "tier": 1 },
+            { "track": 5,  "step": 11, "vel": 96, "tier": 1, "pitchOffset": 3 },
+            { "track": 15, "step": 12, "vel": 88, "tier": 2 },
+            { "track": 7,  "step": 14, "vel": 92, "tier": 1 },
+            { "track": 16, "step": 15, "vel": 84, "tier": 2, "barMod": 2 }
+          ]
+        },
+        "peak": {
+          "density": 1.00,
+          "macroPreset": { "pocketAir": 0.86, "darkBite": 0.76 },
+          "steps": [
+            { "track": 7,  "step": 0,  "vel": 80, "tier": 1 },
+            { "track": 9,  "step": 1,  "vel": 70, "tier": 2 },
+            { "track": 7,  "step": 2,  "vel": 96, "tier": 1 },
+            { "track": 3,  "step": 3,  "vel": 96, "tier": 1 },
+            { "track": 5,  "step": 4,  "vel": 90, "tier": 1 },
+            { "track": 9,  "step": 5,  "vel": 72, "tier": 2 },
+            { "track": 7,  "step": 6,  "vel": 96, "tier": 1 },
+            { "track": 5,  "step": 7,  "vel": 96, "tier": 1, "pitchOffset": 5 },
+            { "track": 11, "step": 8,  "vel": 82, "tier": 2 },
+            { "track": 3,  "step": 9,  "vel": 92, "tier": 1 },
+            { "track": 7,  "step": 10, "vel": 98, "tier": 1 },
+            { "track": 5,  "step": 11, "vel": 102,"tier": 1, "pitchOffset": 7 },
+            { "track": 15, "step": 12, "vel": 94, "tier": 1 },
+            { "track": 13, "step": 13, "vel": 82, "tier": 2 },
+            { "track": 7,  "step": 14, "vel": 100,"tier": 1 },
+            { "track": 16, "step": 15, "vel": 92, "tier": 1 }
+          ]
+        }
+      },
+      "tensionMap": {
+        "ghost_fill":  { "track": 13, "quantize": "next_beat" },
+        "vacuum_2b":   { "action": "gate_silence", "beats": 2 },
+        "pitch_riser": { "track": 14, "quantize": "next_bar", "bars": 4, "noteStart": 48, "noteEnd": 60 },
+        "ratchet_arc": { "track": 13, "minRate": "1/16", "maxRate": "1/32", "useHardwareRetrig": true, "rampPitch": 7 }
+      }
+    },
+    {
+      "bankId": "wood_skin_03",
+      "code": "03",
+      "name": "WOOD & SKIN",
+      "subtitle": "Tribal Polyrhythm Pocket",
+      "role": "back",
+      "djsScene": 2,
+      "tracks": [
+        { "track": 3,  "group": "perc",    "synth": "wood",   "label": "Hollow Log",     "rootNote": 48, "baseVel": 92,  "fx1Type": "HPF" },
+        { "track": 4,  "group": "perc",    "synth": "conga",  "label": "Low Djembe",     "rootNote": 45, "baseVel": 96,  "fx1Type": "LPF" },
+        { "track": 5,  "group": "perc",    "synth": "conga",  "label": "High Bongo",     "rootNote": 52, "baseVel": 90,  "fx1Type": "LPF" },
+        { "track": 7,  "group": "tops",    "synth": "shaker", "label": "Seed Rattle",    "rootNote": 48, "baseVel": 80,  "fx1Type": "HPF" },
+        { "track": 11, "group": "texture", "synth": "grain",  "label": "Bamboo Scrape",  "rootNote": 48, "baseVel": 76,  "fx1Type": "LO-FI" },
+        { "track": 13, "group": "perc",    "synth": "rim",    "label": "Flam Rimshot",   "rootNote": 50, "baseVel": 106, "fx1Type": "DELAY" },
+        { "track": 14, "group": "tonal",   "synth": "riser",  "label": "Breath Riser",   "rootNote": 48, "baseVel": 100, "fx1Type": "HPF", "gateMode": true },
+        { "track": 15, "group": "tonal",   "synth": "pluck",  "label": "Kalimba Tonic",  "rootNote": 48, "baseVel": 86,  "fx1Type": "DELAY", "voiceSlot": 0 }
+      ],
+      "energies": {
+        "light": {
+          "density": 0.35,
+          "macroPreset": { "pocketAir": 0.25, "darkBite": 0.44 },
+          "steps": [
+            { "track": 4, "step": 3,  "vel": 84, "tier": 1 },
+            { "track": 7, "step": 6,  "vel": 76, "tier": 1 },
+            { "track": 5, "step": 10, "vel": 82, "tier": 1 },
+            { "track": 3, "step": 14, "vel": 80, "tier": 2 }
+          ]
+        },
+        "drive": {
+          "density": 0.65,
+          "macroPreset": { "pocketAir": 0.46, "darkBite": 0.52 },
+          "steps": [
+            { "track": 7,  "step": 2,  "vel": 82, "tier": 1 },
+            { "track": 4,  "step": 3,  "vel": 92, "tier": 1 },
+            { "track": 5,  "step": 6,  "vel": 88, "tier": 1 },
+            { "track": 3,  "step": 7,  "vel": 84, "tier": 2 },
+            { "track": 4,  "step": 9,  "vel": 90, "tier": 1 },
+            { "track": 7,  "step": 10, "vel": 84, "tier": 1 },
+            { "track": 5,  "step": 12, "vel": 88, "tier": 1 },
+            { "track": 15, "step": 14, "vel": 84, "tier": 2 }
+          ]
+        },
+        "heavy": {
+          "density": 0.85,
+          "macroPreset": { "pocketAir": 0.64, "darkBite": 0.64 },
+          "steps": [
+            { "track": 7,  "step": 0,  "vel": 72, "tier": 2 },
+            { "track": 7,  "step": 2,  "vel": 88, "tier": 1 },
+            { "track": 4,  "step": 3,  "vel": 96, "tier": 1 },
+            { "track": 5,  "step": 5,  "vel": 84, "tier": 2 },
+            { "track": 7,  "step": 6,  "vel": 88, "tier": 1 },
+            { "track": 3,  "step": 7,  "vel": 90, "tier": 1 },
+            { "track": 4,  "step": 9,  "vel": 94, "tier": 1 },
+            { "track": 7,  "step": 10, "vel": 90, "tier": 1 },
+            { "track": 11, "step": 11, "vel": 78, "tier": 2 },
+            { "track": 5,  "step": 12, "vel": 94, "tier": 1 },
+            { "track": 15, "step": 14, "vel": 90, "tier": 1 },
+            { "track": 3,  "step": 15, "vel": 86, "tier": 2 }
+          ]
+        },
+        "peak": {
+          "density": 1.00,
+          "macroPreset": { "pocketAir": 0.80, "darkBite": 0.78 },
+          "steps": [
+            { "track": 7,  "step": 0,  "vel": 82, "tier": 1 },
+            { "track": 3,  "step": 1,  "vel": 76, "tier": 2 },
+            { "track": 7,  "step": 2,  "vel": 94, "tier": 1 },
+            { "track": 4,  "step": 3,  "vel": 102,"tier": 1 },
+            { "track": 5,  "step": 5,  "vel": 92, "tier": 1 },
+            { "track": 7,  "step": 6,  "vel": 94, "tier": 1 },
+            { "track": 3,  "step": 7,  "vel": 96, "tier": 1 },
+            { "track": 4,  "step": 9,  "vel": 100,"tier": 1 },
+            { "track": 7,  "step": 10, "vel": 96, "tier": 1 },
+            { "track": 11, "step": 11, "vel": 88, "tier": 1 },
+            { "track": 5,  "step": 12, "vel": 98, "tier": 1 },
+            { "track": 13, "step": 13, "vel": 88, "tier": 2 },
+            { "track": 15, "step": 14, "vel": 96, "tier": 1 },
+            { "track": 3,  "step": 15, "vel": 92, "tier": 1 }
+          ]
+        }
+      },
+      "tensionMap": {
+        "ghost_fill":  { "track": 13, "quantize": "next_beat" },
+        "vacuum_2b":   { "action": "gate_silence", "beats": 2 },
+        "pitch_riser": { "track": 14, "quantize": "next_bar", "bars": 4, "noteStart": 48, "noteEnd": 60 },
+        "ratchet_arc": { "track": 13, "minRate": "1/16", "maxRate": "1/32", "useHardwareRetrig": true, "rampPitch": 4 }
+      }
+    },
+    {
+      "bankId": "rolling_hats_04",
+      "code": "04",
+      "name": "ROLLING HATS",
+      "subtitle": "16th Ride & Micro-Shaker",
+      "role": "back",
+      "djsScene": 3,
+      "tracks": [
+        { "track": 3,  "group": "perc",    "synth": "rim",    "label": "Tight Click",    "rootNote": 52, "baseVel": 86,  "fx1Type": "HPF" },
+        { "track": 7,  "group": "tops",    "synth": "chat",   "label": "Crisp 16th Hat", "rootNote": 48, "baseVel": 84,  "fx1Type": "HPF" },
+        { "track": 8,  "group": "tops",    "synth": "ohat",   "label": "Sizzle Open",    "rootNote": 48, "baseVel": 94,  "fx1Type": "HPF" },
+        { "track": 9,  "group": "tops",    "synth": "shaker", "label": "Ghost 909 Ride", "rootNote": 51, "baseVel": 82,  "fx1Type": "LO-FI" },
+        { "track": 11, "group": "texture", "synth": "grain",  "label": "Vinyl Hiss Loop","rootNote": 48, "baseVel": 70,  "fx1Type": "LPF" },
+        { "track": 13, "group": "perc",    "synth": "snare",  "label": "Tight Clap Snr", "rootNote": 48, "baseVel": 102, "fx1Type": "OVERDRIVE" },
+        { "track": 14, "group": "tonal",   "synth": "riser",  "label": "White Jet 4B",   "rootNote": 48, "baseVel": 102, "fx1Type": "HPF", "gateMode": true }
+      ],
+      "energies": {
+        "light": {
+          "density": 0.35,
+          "macroPreset": { "pocketAir": 0.22, "darkBite": 0.46 },
+          "steps": [
+            { "track": 7, "step": 2,  "vel": 82, "tier": 1 },
+            { "track": 7, "step": 6,  "vel": 84, "tier": 1 },
+            { "track": 7, "step": 10, "vel": 82, "tier": 1 },
+            { "track": 7, "step": 14, "vel": 86, "tier": 1 }
+          ]
+        },
+        "drive": {
+          "density": 0.65,
+          "macroPreset": { "pocketAir": 0.42, "darkBite": 0.54 },
+          "steps": [
+            { "track": 7, "step": 0,  "vel": 66, "tier": 1 },
+            { "track": 7, "step": 1,  "vel": 58, "tier": 2 },
+            { "track": 8, "step": 2,  "vel": 92, "tier": 1 },
+            { "track": 7, "step": 3,  "vel": 62, "tier": 2 },
+            { "track": 7, "step": 4,  "vel": 68, "tier": 1 },
+            { "track": 8, "step": 6,  "vel": 92, "tier": 1 },
+            { "track": 7, "step": 8,  "vel": 66, "tier": 1 },
+            { "track": 7, "step": 9,  "vel": 60, "tier": 2 },
+            { "track": 8, "step": 10, "vel": 94, "tier": 1 },
+            { "track": 3, "step": 11, "vel": 78, "tier": 2 },
+            { "track": 7, "step": 12, "vel": 70, "tier": 1 },
+            { "track": 8, "step": 14, "vel": 94, "tier": 1 },
+            { "track": 7, "step": 15, "vel": 64, "tier": 2 }
+          ]
+        },
+        "heavy": {
+          "density": 0.85,
+          "macroPreset": { "pocketAir": 0.60, "darkBite": 0.68 },
+          "steps": [
+            { "track": 7,  "step": 0,  "vel": 74, "tier": 1 },
+            { "track": 7,  "step": 1,  "vel": 64, "tier": 1 },
+            { "track": 8,  "step": 2,  "vel": 98, "tier": 1 },
+            { "track": 9,  "step": 2,  "vel": 84, "tier": 2 },
+            { "track": 7,  "step": 3,  "vel": 68, "tier": 1 },
+            { "track": 3,  "step": 4,  "vel": 88, "tier": 1 },
+            { "track": 7,  "step": 5,  "vel": 64, "tier": 2 },
+            { "track": 8,  "step": 6,  "vel": 98, "tier": 1 },
+            { "track": 9,  "step": 6,  "vel": 86, "tier": 2 },
+            { "track": 7,  "step": 8,  "vel": 74, "tier": 1 },
+            { "track": 7,  "step": 9,  "vel": 66, "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 98, "tier": 1 },
+            { "track": 9,  "step": 10, "vel": 86, "tier": 2 },
+            { "track": 3,  "step": 12, "vel": 92, "tier": 1 },
+            { "track": 8,  "step": 14, "vel": 100,"tier": 1 },
+            { "track": 11, "step": 15, "vel": 78, "tier": 2 }
+          ]
+        },
+        "peak": {
+          "density": 1.00,
+          "macroPreset": { "pocketAir": 0.78, "darkBite": 0.84 },
+          "steps": [
+            { "track": 7,  "step": 0,  "vel": 80, "tier": 1 },
+            { "track": 7,  "step": 1,  "vel": 72, "tier": 1 },
+            { "track": 8,  "step": 2,  "vel": 106,"tier": 1 },
+            { "track": 9,  "step": 2,  "vel": 94, "tier": 1 },
+            { "track": 7,  "step": 3,  "vel": 74, "tier": 1 },
+            { "track": 13, "step": 4,  "vel": 96, "tier": 1 },
+            { "track": 7,  "step": 5,  "vel": 72, "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 106,"tier": 1 },
+            { "track": 9,  "step": 6,  "vel": 94, "tier": 1 },
+            { "track": 7,  "step": 7,  "vel": 76, "tier": 1 },
+            { "track": 7,  "step": 8,  "vel": 82, "tier": 1 },
+            { "track": 7,  "step": 9,  "vel": 72, "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 106,"tier": 1 },
+            { "track": 9,  "step": 10, "vel": 96, "tier": 1 },
+            { "track": 3,  "step": 11, "vel": 88, "tier": 1 },
+            { "track": 13, "step": 12, "vel": 100,"tier": 1 },
+            { "track": 11, "step": 13, "vel": 84, "tier": 1 },
+            { "track": 8,  "step": 14, "vel": 108,"tier": 1 },
+            { "track": 9,  "step": 14, "vel": 98, "tier": 1 },
+            { "track": 7,  "step": 15, "vel": 80, "tier": 1 }
+          ]
+        }
+      },
+      "tensionMap": {
+        "ghost_fill":  { "track": 13, "quantize": "next_beat" },
+        "vacuum_2b":   { "action": "gate_silence", "beats": 2 },
+        "pitch_riser": { "track": 14, "quantize": "next_bar", "bars": 4, "noteStart": 48, "noteEnd": 60 },
+        "ratchet_arc": { "track": 13, "minRate": "1/16", "maxRate": "1/32", "useHardwareRetrig": true, "rampPitch": 6 }
+      }
+    },
+    {
+      "bankId": "dub_chords_05",
+      "code": "05",
+      "name": "DUB CHORDS",
+      "subtitle": "Inessa-Synced Minor Stabs",
+      "role": "back",
+      "djsScene": 4,
+      "tracks": [
+        { "track": 3,  "group": "perc",    "synth": "rim",    "label": "Spring Rim",     "rootNote": 48, "baseVel": 90,  "fx1Type": "DELAY" },
+        { "track": 7,  "group": "tops",    "synth": "chat",   "label": "Dusty Hat",      "rootNote": 48, "baseVel": 78,  "fx1Type": "LPF" },
+        { "track": 8,  "group": "tops",    "synth": "shaker", "label": "Tape Shaker",    "rootNote": 48, "baseVel": 80,  "fx1Type": "HPF" },
+        { "track": 11, "group": "texture", "synth": "grain",  "label": "Tape Dub Cloud", "rootNote": 48, "baseVel": 82,  "fx1Type": "LPF" },
+        { "track": 13, "group": "perc",    "synth": "snare",  "label": "Dub Splash Snr", "rootNote": 48, "baseVel": 100, "fx1Type": "DELAY" },
+        { "track": 14, "group": "tonal",   "synth": "riser",  "label": "Siren Riser 4B", "rootNote": 48, "baseVel": 98,  "fx1Type": "HPF", "gateMode": true },
+        { "track": 15, "group": "tonal",   "synth": "stab",   "label": "BasicCh Dub Bass","rootNote": 48, "baseVel": 96,  "fx1Type": "DELAY", "voiceSlot": 0 },
+        { "track": 16, "group": "tonal",   "synth": "stab",   "label": "Inessa UpperChd","rootNote": 48, "baseVel": 92,  "fx1Type": "DELAY", "voiceSlot": 2 }
+      ],
+      "energies": {
+        "light": {
+          "density": 0.35,
+          "macroPreset": { "pocketAir": 0.42, "darkBite": 0.36 },
+          "steps": [
+            { "track": 7,  "step": 2,  "vel": 76, "tier": 1 },
+            { "track": 15, "step": 6,  "vel": 88, "tier": 1 },
+            { "track": 7,  "step": 10, "vel": 76, "tier": 1 },
+            { "track": 16, "step": 14, "vel": 82, "tier": 2, "barMod": 2 }
+          ]
+        },
+        "drive": {
+          "density": 0.65,
+          "macroPreset": { "pocketAir": 0.58, "darkBite": 0.48 },
+          "steps": [
+            { "track": 7,  "step": 2,  "vel": 82, "tier": 1 },
+            { "track": 15, "step": 3,  "vel": 92, "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 84, "tier": 1 },
+            { "track": 16, "step": 6,  "vel": 88, "tier": 2 },
+            { "track": 7,  "step": 10, "vel": 82, "tier": 1 },
+            { "track": 3,  "step": 12, "vel": 88, "tier": 1 },
+            { "track": 11, "step": 13, "vel": 78, "tier": 2 },
+            { "track": 16, "step": 14, "vel": 92, "tier": 1, "barMod": 2 }
+          ]
+        },
+        "heavy": {
+          "density": 0.85,
+          "macroPreset": { "pocketAir": 0.74, "darkBite": 0.62 },
+          "steps": [
+            { "track": 7,  "step": 0,  "vel": 72, "tier": 2 },
+            { "track": 8,  "step": 2,  "vel": 88, "tier": 1 },
+            { "track": 15, "step": 3,  "vel": 96, "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 88, "tier": 1 },
+            { "track": 16, "step": 7,  "vel": 90, "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 90, "tier": 1 },
+            { "track": 15, "step": 11, "vel": 92, "tier": 2 },
+            { "track": 3,  "step": 12, "vel": 94, "tier": 1 },
+            { "track": 11, "step": 13, "vel": 84, "tier": 2 },
+            { "track": 16, "step": 14, "vel": 96, "tier": 1 }
+          ]
+        },
+        "peak": {
+          "density": 1.00,
+          "macroPreset": { "pocketAir": 0.88, "darkBite": 0.78 },
+          "steps": [
+            { "track": 7,  "step": 0,  "vel": 80, "tier": 1 },
+            { "track": 8,  "step": 2,  "vel": 94, "tier": 1 },
+            { "track": 15, "step": 3,  "vel": 102,"tier": 1 },
+            { "track": 3,  "step": 4,  "vel": 92, "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 94, "tier": 1 },
+            { "track": 16, "step": 7,  "vel": 98, "tier": 1 },
+            { "track": 11, "step": 9,  "vel": 86, "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 96, "tier": 1 },
+            { "track": 15, "step": 11, "vel": 98, "tier": 1 },
+            { "track": 3,  "step": 12, "vel": 98, "tier": 1 },
+            { "track": 16, "step": 14, "vel": 104,"tier": 1 },
+            { "track": 13, "step": 15, "vel": 88, "tier": 2 }
+          ]
+        }
+      },
+      "tensionMap": {
+        "ghost_fill":  { "track": 13, "quantize": "next_beat" },
+        "vacuum_2b":   { "action": "gate_silence", "beats": 2 },
+        "pitch_riser": { "track": 14, "quantize": "next_bar", "bars": 4, "noteStart": 48, "noteEnd": 60 },
+        "ratchet_arc": { "track": 13, "minRate": "1/16", "maxRate": "1/32", "useHardwareRetrig": true, "rampPitch": 5 }
+      }
+    },
+    {
+      "bankId": "full_techno_11",
+      "code": "11",
+      "name": "FULL TECHNO",
+      "subtitle": "909 Kick + Rumble Takeover",
+      "role": "lead",
+      "djsScene": 10,
+      "tracks": [
+        { "track": 1,  "group": "kick",    "synth": "kick",   "label": "909 Main Kick",  "rootNote": 48, "baseVel": 118, "fx1Type": "COMPRESSOR" },
+        { "track": 2,  "group": "kick",    "synth": "sub",    "label": "Rumble Sub",     "rootNote": 48, "baseVel": 102, "fx1Type": "LPF", "voiceSlot": 0 },
+        { "track": 4,  "group": "perc",    "synth": "snare",  "label": "909 Clap",       "rootNote": 48, "baseVel": 104, "fx1Type": "OVERDRIVE" },
+        { "track": 7,  "group": "tops",    "synth": "chat",   "label": "Closed 909",     "rootNote": 48, "baseVel": 86,  "fx1Type": "HPF" },
+        { "track": 8,  "group": "tops",    "synth": "ohat",   "label": "Open 909 Blade", "rootNote": 48, "baseVel": 98,  "fx1Type": "HPF" },
+        { "track": 11, "group": "texture", "synth": "grain",  "label": " Berghain Drone","rootNote": 48, "baseVel": 82,  "fx1Type": "LO-FI" },
+        { "track": 13, "group": "perc",    "synth": "snare",  "label": "909 Roll Snare", "rootNote": 48, "baseVel": 110, "fx1Type": "OVERDRIVE" },
+        { "track": 14, "group": "tonal",   "synth": "riser",  "label": "Turbine Riser",  "rootNote": 48, "baseVel": 106, "fx1Type": "HPF", "gateMode": true },
+        { "track": 15, "group": "tonal",   "synth": "stab",   "label": "Hoover Stab",    "rootNote": 48, "baseVel": 98,  "fx1Type": "OVERDRIVE", "voiceSlot": 0 }
+      ],
+      "energies": {
+        "light": {
+          "density": 0.45,
+          "macroPreset": { "pocketAir": 0.32, "darkBite": 0.46 },
+          "steps": [
+            { "track": 1, "step": 0,  "vel": 116, "tier": 1 },
+            { "track": 7, "step": 2,  "vel": 80,  "tier": 1 },
+            { "track": 1, "step": 4,  "vel": 114, "tier": 1 },
+            { "track": 7, "step": 6,  "vel": 82,  "tier": 1 },
+            { "track": 1, "step": 8,  "vel": 116, "tier": 1 },
+            { "track": 7, "step": 10, "vel": 80,  "tier": 1 },
+            { "track": 1, "step": 12, "vel": 114, "tier": 1 },
+            { "track": 7, "step": 14, "vel": 82,  "tier": 1 }
+          ]
+        },
+        "drive": {
+          "density": 0.72,
+          "macroPreset": { "pocketAir": 0.50, "darkBite": 0.56 },
+          "steps": [
+            { "track": 1, "step": 0,  "vel": 118, "tier": 1 },
+            { "track": 8, "step": 2,  "vel": 94,  "tier": 1 },
+            { "track": 2, "step": 3,  "vel": 94,  "tier": 1 },
+            { "track": 1, "step": 4,  "vel": 116, "tier": 1 },
+            { "track": 4, "step": 4,  "vel": 98,  "tier": 1 },
+            { "track": 8, "step": 6,  "vel": 94,  "tier": 1 },
+            { "track": 2, "step": 7,  "vel": 92,  "tier": 2 },
+            { "track": 1, "step": 8,  "vel": 118, "tier": 1 },
+            { "track": 8, "step": 10, "vel": 94,  "tier": 1 },
+            { "track": 2, "step": 11, "vel": 94,  "tier": 1 },
+            { "track": 1, "step": 12, "vel": 116, "tier": 1 },
+            { "track": 4, "step": 12, "vel": 100, "tier": 1 },
+            { "track": 8, "step": 14, "vel": 96,  "tier": 1 },
+            { "track": 15,"step": 14, "vel": 92,  "tier": 2, "barMod": 2 }
+          ]
+        },
+        "heavy": {
+          "density": 0.88,
+          "macroPreset": { "pocketAir": 0.68, "darkBite": 0.72 },
+          "steps": [
+            { "track": 1,  "step": 0,  "vel": 120, "tier": 1 },
+            { "track": 2,  "step": 2,  "vel": 96,  "tier": 1 },
+            { "track": 8,  "step": 2,  "vel": 98,  "tier": 1 },
+            { "track": 2,  "step": 3,  "vel": 98,  "tier": 1 },
+            { "track": 1,  "step": 4,  "vel": 118, "tier": 1 },
+            { "track": 4,  "step": 4,  "vel": 104, "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 98,  "tier": 1 },
+            { "track": 15, "step": 7,  "vel": 96,  "tier": 1 },
+            { "track": 1,  "step": 8,  "vel": 120, "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 98,  "tier": 1 },
+            { "track": 2,  "step": 11, "vel": 98,  "tier": 1 },
+            { "track": 1,  "step": 12, "vel": 118, "tier": 1 },
+            { "track": 4,  "step": 12, "vel": 104, "tier": 1 },
+            { "track": 11, "step": 13, "vel": 84,  "tier": 2 },
+            { "track": 8,  "step": 14, "vel": 100, "tier": 1 },
+            { "track": 2,  "step": 15, "vel": 94,  "tier": 2 }
+          ]
+        },
+        "peak": {
+          "density": 1.00,
+          "macroPreset": { "pocketAir": 0.84, "darkBite": 0.88 },
+          "steps": [
+            { "track": 1,  "step": 0,  "vel": 124, "tier": 1 },
+            { "track": 7,  "step": 1,  "vel": 76,  "tier": 1 },
+            { "track": 2,  "step": 2,  "vel": 102, "tier": 1 },
+            { "track": 8,  "step": 2,  "vel": 106, "tier": 1 },
+            { "track": 2,  "step": 3,  "vel": 102, "tier": 1 },
+            { "track": 1,  "step": 4,  "vel": 122, "tier": 1 },
+            { "track": 4,  "step": 4,  "vel": 108, "tier": 1 },
+            { "track": 7,  "step": 5,  "vel": 78,  "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 106, "tier": 1 },
+            { "track": 15, "step": 7,  "vel": 102, "tier": 1 },
+            { "track": 1,  "step": 8,  "vel": 124, "tier": 1 },
+            { "track": 7,  "step": 9,  "vel": 78,  "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 106, "tier": 1 },
+            { "track": 2,  "step": 11, "vel": 104, "tier": 1 },
+            { "track": 1,  "step": 12, "vel": 122, "tier": 1 },
+            { "track": 4,  "step": 12, "vel": 110, "tier": 1 },
+            { "track": 11, "step": 13, "vel": 90,  "tier": 1 },
+            { "track": 8,  "step": 14, "vel": 108, "tier": 1 },
+            { "track": 15, "step": 14, "vel": 100, "tier": 1 },
+            { "track": 13, "step": 15, "vel": 94,  "tier": 1 }
+          ]
+        }
+      },
+      "tensionMap": {
+        "ghost_fill":  { "track": 13, "quantize": "next_beat" },
+        "vacuum_2b":   { "action": "gate_silence", "beats": 2 },
+        "pitch_riser": { "track": 14, "quantize": "next_bar", "bars": 4, "noteStart": 48, "noteEnd": 60 },
+        "ratchet_arc": { "track": 13, "minRate": "1/16", "maxRate": "1/32", "useHardwareRetrig": true, "rampPitch": 6 }
+      }
+    },
+    {
+      "bankId": "sub_roller_12",
+      "code": "12",
+      "name": "SUB ROLLER",
+      "subtitle": "Deep Hypnotic Sub + Tops",
+      "role": "lead",
+      "djsScene": 11,
+      "tracks": [
+        { "track": 1,  "group": "kick",    "synth": "kick",   "label": "Warm Sub Kick",  "rootNote": 46, "baseVel": 116, "fx1Type": "COMPRESSOR" },
+        { "track": 2,  "group": "kick",    "synth": "sub",    "label": "Rolling 16thSub","rootNote": 48, "baseVel": 104, "fx1Type": "LPF", "voiceSlot": 0 },
+        { "track": 3,  "group": "perc",    "synth": "rim",    "label": "Tight Wood Rim", "rootNote": 48, "baseVel": 92,  "fx1Type": "DELAY" },
+        { "track": 7,  "group": "tops",    "synth": "chat",   "label": "Pinpoint Hat",   "rootNote": 50, "baseVel": 84,  "fx1Type": "HPF" },
+        { "track": 8,  "group": "tops",    "synth": "shaker", "label": "Velvet Shaker",  "rootNote": 48, "baseVel": 82,  "fx1Type": "HPF" },
+        { "track": 11, "group": "texture", "synth": "grain",  "label": "Submarine Pulse","rootNote": 48, "baseVel": 78,  "fx1Type": "LPF" },
+        { "track": 13, "group": "perc",    "synth": "snare",  "label": "Roller Snare",   "rootNote": 48, "baseVel": 104, "fx1Type": "OVERDRIVE" },
+        { "track": 14, "group": "tonal",   "synth": "riser",  "label": "Deep Sweep 4B",  "rootNote": 48, "baseVel": 102, "fx1Type": "HPF", "gateMode": true },
+        { "track": 16, "group": "tonal",   "synth": "pluck",  "label": "Hypno Bell",     "rootNote": 48, "baseVel": 88,  "fx1Type": "DELAY", "voiceSlot": 1 }
+      ],
+      "energies": {
+        "light": {
+          "density": 0.45,
+          "macroPreset": { "pocketAir": 0.28, "darkBite": 0.40 },
+          "steps": [
+            { "track": 1, "step": 0,  "vel": 114, "tier": 1 },
+            { "track": 2, "step": 2,  "vel": 94,  "tier": 1 },
+            { "track": 1, "step": 4,  "vel": 114, "tier": 1 },
+            { "track": 2, "step": 6,  "vel": 96,  "tier": 1 },
+            { "track": 1, "step": 8,  "vel": 114, "tier": 1 },
+            { "track": 2, "step": 10, "vel": 94,  "tier": 1 },
+            { "track": 1, "step": 12, "vel": 114, "tier": 1 },
+            { "track": 2, "step": 14, "vel": 96,  "tier": 1 }
+          ]
+        },
+        "drive": {
+          "density": 0.72,
+          "macroPreset": { "pocketAir": 0.48, "darkBite": 0.50 },
+          "steps": [
+            { "track": 1, "step": 0,  "vel": 116, "tier": 1 },
+            { "track": 2, "step": 2,  "vel": 98,  "tier": 1 },
+            { "track": 7, "step": 2,  "vel": 84,  "tier": 1 },
+            { "track": 2, "step": 3,  "vel": 92,  "tier": 1 },
+            { "track": 1, "step": 4,  "vel": 114, "tier": 1 },
+            { "track": 3, "step": 4,  "vel": 90,  "tier": 1 },
+            { "track": 7, "step": 6,  "vel": 86,  "tier": 1 },
+            { "track": 2, "step": 7,  "vel": 96,  "tier": 1 },
+            { "track": 1, "step": 8,  "vel": 116, "tier": 1 },
+            { "track": 7, "step": 10, "vel": 84,  "tier": 1 },
+            { "track": 2, "step": 11, "vel": 98,  "tier": 1 },
+            { "track": 1, "step": 12, "vel": 114, "tier": 1 },
+            { "track": 3, "step": 12, "vel": 92,  "tier": 1 },
+            { "track": 7, "step": 14, "vel": 86,  "tier": 1 },
+            { "track": 16,"step": 15, "vel": 84,  "tier": 2 }
+          ]
+        },
+        "heavy": {
+          "density": 0.88,
+          "macroPreset": { "pocketAir": 0.66, "darkBite": 0.64 },
+          "steps": [
+            { "track": 1, "step": 0,  "vel": 118, "tier": 1 },
+            { "track": 2, "step": 1,  "vel": 88,  "tier": 2 },
+            { "track": 2, "step": 2,  "vel": 100, "tier": 1 },
+            { "track": 8, "step": 2,  "vel": 88,  "tier": 1 },
+            { "track": 2, "step": 3,  "vel": 96,  "tier": 1 },
+            { "track": 1, "step": 4,  "vel": 116, "tier": 1 },
+            { "track": 3, "step": 4,  "vel": 94,  "tier": 1 },
+            { "track": 8, "step": 6,  "vel": 90,  "tier": 1 },
+            { "track": 2, "step": 7,  "vel": 98,  "tier": 1 },
+            { "track": 1, "step": 8,  "vel": 118, "tier": 1 },
+            { "track": 8, "step": 10, "vel": 90,  "tier": 1 },
+            { "track": 2, "step": 11, "vel": 100, "tier": 1 },
+            { "track": 1, "step": 12, "vel": 116, "tier": 1 },
+            { "track": 3, "step": 12, "vel": 96,  "tier": 1 },
+            { "track": 11,"step": 13, "vel": 80,  "tier": 2 },
+            { "track": 8, "step": 14, "vel": 92,  "tier": 1 },
+            { "track": 16,"step": 15, "vel": 90,  "tier": 1 }
+          ]
+        },
+        "peak": {
+          "density": 1.00,
+          "macroPreset": { "pocketAir": 0.80, "darkBite": 0.80 },
+          "steps": [
+            { "track": 1, "step": 0,  "vel": 122, "tier": 1 },
+            { "track": 2, "step": 1,  "vel": 92,  "tier": 1 },
+            { "track": 2, "step": 2,  "vel": 104, "tier": 1 },
+            { "track": 8, "step": 2,  "vel": 96,  "tier": 1 },
+            { "track": 2, "step": 3,  "vel": 100, "tier": 1 },
+            { "track": 1, "step": 4,  "vel": 120, "tier": 1 },
+            { "track": 3, "step": 4,  "vel": 100, "tier": 1 },
+            { "track": 7, "step": 5,  "vel": 76,  "tier": 1 },
+            { "track": 8, "step": 6,  "vel": 96,  "tier": 1 },
+            { "track": 16,"step": 7,  "vel": 94,  "tier": 1 },
+            { "track": 1, "step": 8,  "vel": 122, "tier": 1 },
+            { "track": 2, "step": 9,  "vel": 94,  "tier": 1 },
+            { "track": 8, "step": 10, "vel": 98,  "tier": 1 },
+            { "track": 2, "step": 11, "vel": 104, "tier": 1 },
+            { "track": 1, "step": 12, "vel": 120, "tier": 1 },
+            { "track": 3, "step": 12, "vel": 102, "tier": 1 },
+            { "track": 11,"step": 13, "vel": 88,  "tier": 1 },
+            { "track": 8, "step": 14, "vel": 98,  "tier": 1 },
+            { "track": 16,"step": 15, "vel": 96,  "tier": 1 }
+          ]
+        }
+      },
+      "tensionMap": {
+        "ghost_fill":  { "track": 13, "quantize": "next_beat" },
+        "vacuum_2b":   { "action": "gate_silence", "beats": 2 },
+        "pitch_riser": { "track": 14, "quantize": "next_bar", "bars": 4, "noteStart": 48, "noteEnd": 60 },
+        "ratchet_arc": { "track": 13, "minRate": "1/16", "maxRate": "1/32", "useHardwareRetrig": true, "rampPitch": 5 }
+      }
+    },
+    {
+      "bankId": "rave_stab_13",
+      "code": "13",
+      "name": "RAVE STAB",
+      "subtitle": "Chord Stabs + Punch Kick",
+      "role": "lead",
+      "djsScene": 12,
+      "tracks": [
+        { "track": 1,  "group": "kick",    "synth": "kick",   "label": "Punchy Rave Kck","rootNote": 49, "baseVel": 118, "fx1Type": "COMPRESSOR" },
+        { "track": 2,  "group": "kick",    "synth": "sub",    "label": "Offbeat Sub",    "rootNote": 48, "baseVel": 102, "fx1Type": "LPF", "voiceSlot": 0 },
+        { "track": 4,  "group": "perc",    "synth": "snare",  "label": "Crack Snare",    "rootNote": 50, "baseVel": 106, "fx1Type": "OVERDRIVE" },
+        { "track": 8,  "group": "tops",    "synth": "ohat",   "label": "909 Open Hat",   "rootNote": 48, "baseVel": 96,  "fx1Type": "HPF" },
+        { "track": 13, "group": "perc",    "synth": "snare",  "label": "Rave Snare Roll","rootNote": 50, "baseVel": 110, "fx1Type": "OVERDRIVE" },
+        { "track": 14, "group": "tonal",   "synth": "riser",  "label": "Hoover Riser",   "rootNote": 48, "baseVel": 104, "fx1Type": "HPF", "gateMode": true },
+        { "track": 15, "group": "tonal",   "synth": "stab",   "label": "Rave Minor Stab","rootNote": 48, "baseVel": 104, "fx1Type": "OVERDRIVE", "voiceSlot": 0 },
+        { "track": 16, "group": "tonal",   "synth": "stab",   "label": "Answer Chord",   "rootNote": 48, "baseVel": 98,  "fx1Type": "DELAY", "voiceSlot": 2 }
+      ],
+      "energies": {
+        "light": {
+          "density": 0.45,
+          "macroPreset": { "pocketAir": 0.36, "darkBite": 0.48 },
+          "steps": [
+            { "track": 1,  "step": 0,  "vel": 116, "tier": 1 },
+            { "track": 15, "step": 3,  "vel": 94,  "tier": 1 },
+            { "track": 1,  "step": 4,  "vel": 114, "tier": 1 },
+            { "track": 1,  "step": 8,  "vel": 116, "tier": 1 },
+            { "track": 16, "step": 10, "vel": 92,  "tier": 1 },
+            { "track": 1,  "step": 12, "vel": 114, "tier": 1 }
+          ]
+        },
+        "drive": {
+          "density": 0.72,
+          "macroPreset": { "pocketAir": 0.54, "darkBite": 0.60 },
+          "steps": [
+            { "track": 1,  "step": 0,  "vel": 118, "tier": 1 },
+            { "track": 8,  "step": 2,  "vel": 94,  "tier": 1 },
+            { "track": 15, "step": 3,  "vel": 100, "tier": 1 },
+            { "track": 1,  "step": 4,  "vel": 116, "tier": 1 },
+            { "track": 4,  "step": 4,  "vel": 100, "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 94,  "tier": 1 },
+            { "track": 15, "step": 6,  "vel": 96,  "tier": 2 },
+            { "track": 1,  "step": 8,  "vel": 118, "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 94,  "tier": 1 },
+            { "track": 16, "step": 10, "vel": 98,  "tier": 1 },
+            { "track": 1,  "step": 12, "vel": 116, "tier": 1 },
+            { "track": 4,  "step": 12, "vel": 102, "tier": 1 },
+            { "track": 8,  "step": 14, "vel": 96,  "tier": 1 }
+          ]
+        },
+        "heavy": {
+          "density": 0.88,
+          "macroPreset": { "pocketAir": 0.70, "darkBite": 0.74 },
+          "steps": [
+            { "track": 1,  "step": 0,  "vel": 120, "tier": 1 },
+            { "track": 2,  "step": 2,  "vel": 98,  "tier": 1 },
+            { "track": 8,  "step": 2,  "vel": 98,  "tier": 1 },
+            { "track": 15, "step": 3,  "vel": 104, "tier": 1 },
+            { "track": 1,  "step": 4,  "vel": 118, "tier": 1 },
+            { "track": 4,  "step": 4,  "vel": 104, "tier": 1 },
+            { "track": 2,  "step": 6,  "vel": 98,  "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 98,  "tier": 1 },
+            { "track": 15, "step": 6,  "vel": 100, "tier": 1 },
+            { "track": 1,  "step": 8,  "vel": 120, "tier": 1 },
+            { "track": 2,  "step": 10, "vel": 98,  "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 98,  "tier": 1 },
+            { "track": 16, "step": 10, "vel": 102, "tier": 1 },
+            { "track": 1,  "step": 12, "vel": 118, "tier": 1 },
+            { "track": 4,  "step": 12, "vel": 106, "tier": 1 },
+            { "track": 8,  "step": 14, "vel": 100, "tier": 1 },
+            { "track": 16, "step": 15, "vel": 96,  "tier": 2 }
+          ]
+        },
+        "peak": {
+          "density": 1.00,
+          "macroPreset": { "pocketAir": 0.86, "darkBite": 0.90 },
+          "steps": [
+            { "track": 1,  "step": 0,  "vel": 124, "tier": 1 },
+            { "track": 15, "step": 0,  "vel": 106, "tier": 1 },
+            { "track": 2,  "step": 2,  "vel": 104, "tier": 1 },
+            { "track": 8,  "step": 2,  "vel": 106, "tier": 1 },
+            { "track": 15, "step": 3,  "vel": 108, "tier": 1 },
+            { "track": 1,  "step": 4,  "vel": 122, "tier": 1 },
+            { "track": 4,  "step": 4,  "vel": 110, "tier": 1 },
+            { "track": 2,  "step": 6,  "vel": 104, "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 106, "tier": 1 },
+            { "track": 15, "step": 6,  "vel": 104, "tier": 1 },
+            { "track": 1,  "step": 8,  "vel": 124, "tier": 1 },
+            { "track": 2,  "step": 10, "vel": 104, "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 106, "tier": 1 },
+            { "track": 16, "step": 10, "vel": 106, "tier": 1 },
+            { "track": 1,  "step": 12, "vel": 122, "tier": 1 },
+            { "track": 4,  "step": 12, "vel": 112, "tier": 1 },
+            { "track": 16, "step": 13, "vel": 102, "tier": 1 },
+            { "track": 8,  "step": 14, "vel": 108, "tier": 1 },
+            { "track": 13, "step": 15, "vel": 100, "tier": 1 }
+          ]
+        }
+      },
+      "tensionMap": {
+        "ghost_fill":  { "track": 13, "quantize": "next_beat" },
+        "vacuum_2b":   { "action": "gate_silence", "beats": 2 },
+        "pitch_riser": { "track": 14, "quantize": "next_bar", "bars": 4, "noteStart": 48, "noteEnd": 60 },
+        "ratchet_arc": { "track": 13, "minRate": "1/16", "maxRate": "1/32", "useHardwareRetrig": true, "rampPitch": 7 }
+      }
+    },
+    {
+      "bankId": "break_reset_14",
+      "code": "14",
+      "name": "BREAK RESET",
+      "subtitle": "Syncopated Breakbeat Bridge",
+      "role": "lead",
+      "djsScene": 13,
+      "tracks": [
+        { "track": 1,  "group": "kick",    "synth": "kick",   "label": "Break Kick",     "rootNote": 48, "baseVel": 118, "fx1Type": "COMPRESSOR" },
+        { "track": 2,  "group": "kick",    "synth": "sub",    "label": "808 Reese Sub",  "rootNote": 48, "baseVel": 104, "fx1Type": "LPF", "voiceSlot": 0 },
+        { "track": 4,  "group": "perc",    "synth": "snare",  "label": "Breakbeat Snare","rootNote": 51, "baseVel": 112, "fx1Type": "OVERDRIVE" },
+        { "track": 7,  "group": "tops",    "synth": "chat",   "label": "Break Chick",    "rootNote": 50, "baseVel": 86,  "fx1Type": "HPF" },
+        { "track": 11, "group": "texture", "synth": "grain",  "label": "Amen Chop Grain","rootNote": 48, "baseVel": 84,  "fx1Type": "LO-FI" },
+        { "track": 13, "group": "perc",    "synth": "snare",  "label": "Jungle GhostSnr","rootNote": 53, "baseVel": 98,  "fx1Type": "OVERDRIVE" },
+        { "track": 14, "group": "tonal",   "synth": "riser",  "label": "Break Siren 4B", "rootNote": 48, "baseVel": 104, "fx1Type": "HPF", "gateMode": true },
+        { "track": 15, "group": "tonal",   "synth": "stab",   "label": "Pad Hit",        "rootNote": 48, "baseVel": 94,  "fx1Type": "DELAY", "voiceSlot": 1 }
+      ],
+      "energies": {
+        "light": {
+          "density": 0.45,
+          "macroPreset": { "pocketAir": 0.34, "darkBite": 0.48 },
+          "steps": [
+            { "track": 1, "step": 0,  "vel": 116, "tier": 1 },
+            { "track": 4, "step": 4,  "vel": 106, "tier": 1 },
+            { "track": 1, "step": 10, "vel": 114, "tier": 1 },
+            { "track": 4, "step": 12, "vel": 108, "tier": 1 }
+          ]
+        },
+        "drive": {
+          "density": 0.72,
+          "macroPreset": { "pocketAir": 0.50, "darkBite": 0.58 },
+          "steps": [
+            { "track": 1,  "step": 0,  "vel": 118, "tier": 1 },
+            { "track": 2,  "step": 0,  "vel": 100, "tier": 1 },
+            { "track": 7,  "step": 2,  "vel": 84,  "tier": 1 },
+            { "track": 4,  "step": 4,  "vel": 110, "tier": 1 },
+            { "track": 7,  "step": 6,  "vel": 86,  "tier": 1 },
+            { "track": 13, "step": 7,  "vel": 76,  "tier": 2 },
+            { "track": 13, "step": 9,  "vel": 80,  "tier": 1 },
+            { "track": 1,  "step": 10, "vel": 116, "tier": 1 },
+            { "track": 2,  "step": 10, "vel": 98,  "tier": 1 },
+            { "track": 4,  "step": 12, "vel": 112, "tier": 1 },
+            { "track": 7,  "step": 14, "vel": 86,  "tier": 1 }
+          ]
+        },
+        "heavy": {
+          "density": 0.88,
+          "macroPreset": { "pocketAir": 0.68, "darkBite": 0.72 },
+          "steps": [
+            { "track": 1,  "step": 0,  "vel": 120, "tier": 1 },
+            { "track": 2,  "step": 0,  "vel": 104, "tier": 1 },
+            { "track": 7,  "step": 2,  "vel": 90,  "tier": 1 },
+            { "track": 4,  "step": 4,  "vel": 114, "tier": 1 },
+            { "track": 7,  "step": 6,  "vel": 90,  "tier": 1 },
+            { "track": 13, "step": 7,  "vel": 82,  "tier": 1 },
+            { "track": 13, "step": 9,  "vel": 86,  "tier": 1 },
+            { "track": 1,  "step": 10, "vel": 118, "tier": 1 },
+            { "track": 2,  "step": 10, "vel": 102, "tier": 1 },
+            { "track": 4,  "step": 12, "vel": 114, "tier": 1 },
+            { "track": 11, "step": 14, "vel": 88,  "tier": 1 },
+            { "track": 15, "step": 14, "vel": 92,  "tier": 2 },
+            { "track": 13, "step": 15, "vel": 84,  "tier": 2 }
+          ]
+        },
+        "peak": {
+          "density": 1.00,
+          "macroPreset": { "pocketAir": 0.84, "darkBite": 0.88 },
+          "steps": [
+            { "track": 1,  "step": 0,  "vel": 124, "tier": 1 },
+            { "track": 2,  "step": 0,  "vel": 108, "tier": 1 },
+            { "track": 7,  "step": 2,  "vel": 96,  "tier": 1 },
+            { "track": 1,  "step": 3,  "vel": 108, "tier": 1 },
+            { "track": 4,  "step": 4,  "vel": 118, "tier": 1 },
+            { "track": 7,  "step": 6,  "vel": 96,  "tier": 1 },
+            { "track": 13, "step": 7,  "vel": 90,  "tier": 1 },
+            { "track": 13, "step": 9,  "vel": 92,  "tier": 1 },
+            { "track": 1,  "step": 10, "vel": 122, "tier": 1 },
+            { "track": 2,  "step": 10, "vel": 106, "tier": 1 },
+            { "track": 4,  "step": 12, "vel": 118, "tier": 1 },
+            { "track": 11, "step": 13, "vel": 92,  "tier": 1 },
+            { "track": 15, "step": 14, "vel": 98,  "tier": 1 },
+            { "track": 4,  "step": 15, "vel": 104, "tier": 1 }
+          ]
+        }
+      },
+      "tensionMap": {
+        "ghost_fill":  { "track": 13, "quantize": "next_beat" },
+        "vacuum_2b":   { "action": "gate_silence", "beats": 2 },
+        "pitch_riser": { "track": 14, "quantize": "next_bar", "bars": 4, "noteStart": 48, "noteEnd": 60 },
+        "ratchet_arc": { "track": 13, "minRate": "1/16", "maxRate": "1/32", "useHardwareRetrig": true, "rampPitch": 8 }
+      }
+    },
+    {
+      "bankId": "peak_stem_15",
+      "code": "15",
+      "name": "PEAK STEM",
+      "subtitle": "Festival Turnaround Deck",
+      "role": "lead",
+      "djsScene": 14,
+      "tracks": [
+        { "track": 1,  "group": "kick",    "synth": "kick",   "label": "Arena Kick",     "rootNote": 48, "baseVel": 122, "fx1Type": "COMPRESSOR" },
+        { "track": 2,  "group": "kick",    "synth": "sub",    "label": "Octave Bass",    "rootNote": 48, "baseVel": 106, "fx1Type": "OVERDRIVE", "voiceSlot": 0 },
+        { "track": 4,  "group": "perc",    "synth": "snare",  "label": "Big Clap Stack", "rootNote": 48, "baseVel": 108, "fx1Type": "DELAY" },
+        { "track": 7,  "group": "tops",    "synth": "chat",   "label": "Laser Closed",   "rootNote": 50, "baseVel": 88,  "fx1Type": "HPF" },
+        { "track": 8,  "group": "tops",    "synth": "ohat",   "label": "909 Wide Ride",  "rootNote": 49, "baseVel": 100, "fx1Type": "HPF" },
+        { "track": 11, "group": "texture", "synth": "grain",  "label": "Swarm Texture",  "rootNote": 48, "baseVel": 84,  "fx1Type": "LO-FI" },
+        { "track": 13, "group": "perc",    "synth": "snare",  "label": "Build Snare",    "rootNote": 49, "baseVel": 112, "fx1Type": "OVERDRIVE" },
+        { "track": 14, "group": "tonal",   "synth": "riser",  "label": "Mega Riser 4B",  "rootNote": 48, "baseVel": 110, "fx1Type": "HPF", "gateMode": true },
+        { "track": 15, "group": "tonal",   "synth": "stab",   "label": "Anthem Lead",    "rootNote": 48, "baseVel": 104, "fx1Type": "DELAY", "voiceSlot": 0 },
+        { "track": 16, "group": "tonal",   "synth": "pluck",  "label": "5th Harm Arp",   "rootNote": 48, "baseVel": 96,  "fx1Type": "DELAY", "voiceSlot": 2 }
+      ],
+      "energies": {
+        "light": {
+          "density": 0.50,
+          "macroPreset": { "pocketAir": 0.36, "darkBite": 0.50 },
+          "steps": [
+            { "track": 1, "step": 0,  "vel": 118, "tier": 1 },
+            { "track": 2, "step": 2,  "vel": 98,  "tier": 1 },
+            { "track": 1, "step": 4,  "vel": 118, "tier": 1 },
+            { "track": 2, "step": 6,  "vel": 98,  "tier": 1 },
+            { "track": 1, "step": 8,  "vel": 118, "tier": 1 },
+            { "track": 2, "step": 10, "vel": 98,  "tier": 1 },
+            { "track": 1, "step": 12, "vel": 118, "tier": 1 },
+            { "track": 2, "step": 14, "vel": 100, "tier": 1 }
+          ]
+        },
+        "drive": {
+          "density": 0.75,
+          "macroPreset": { "pocketAir": 0.54, "darkBite": 0.62 },
+          "steps": [
+            { "track": 1,  "step": 0,  "vel": 120, "tier": 1 },
+            { "track": 2,  "step": 2,  "vel": 102, "tier": 1 },
+            { "track": 8,  "step": 2,  "vel": 96,  "tier": 1 },
+            { "track": 1,  "step": 4,  "vel": 118, "tier": 1 },
+            { "track": 4,  "step": 4,  "vel": 104, "tier": 1 },
+            { "track": 2,  "step": 6,  "vel": 102, "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 96,  "tier": 1 },
+            { "track": 15, "step": 7,  "vel": 96,  "tier": 1 },
+            { "track": 1,  "step": 8,  "vel": 120, "tier": 1 },
+            { "track": 2,  "step": 10, "vel": 102, "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 96,  "tier": 1 },
+            { "track": 1,  "step": 12, "vel": 118, "tier": 1 },
+            { "track": 4,  "step": 12, "vel": 106, "tier": 1 },
+            { "track": 2,  "step": 14, "vel": 104, "tier": 1 },
+            { "track": 8,  "step": 14, "vel": 98,  "tier": 1 }
+          ]
+        },
+        "heavy": {
+          "density": 0.90,
+          "macroPreset": { "pocketAir": 0.72, "darkBite": 0.78 },
+          "steps": [
+            { "track": 1,  "step": 0,  "vel": 122, "tier": 1 },
+            { "track": 7,  "step": 1,  "vel": 78,  "tier": 1 },
+            { "track": 2,  "step": 2,  "vel": 106, "tier": 1 },
+            { "track": 8,  "step": 2,  "vel": 102, "tier": 1 },
+            { "track": 15, "step": 3,  "vel": 102, "tier": 1 },
+            { "track": 1,  "step": 4,  "vel": 120, "tier": 1 },
+            { "track": 4,  "step": 4,  "vel": 108, "tier": 1 },
+            { "track": 2,  "step": 6,  "vel": 106, "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 102, "tier": 1 },
+            { "track": 16, "step": 7,  "vel": 96,  "tier": 1 },
+            { "track": 1,  "step": 8,  "vel": 122, "tier": 1 },
+            { "track": 2,  "step": 10, "vel": 106, "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 102, "tier": 1 },
+            { "track": 15, "step": 11, "vel": 100, "tier": 1 },
+            { "track": 1,  "step": 12, "vel": 120, "tier": 1 },
+            { "track": 4,  "step": 12, "vel": 110, "tier": 1 },
+            { "track": 2,  "step": 14, "vel": 106, "tier": 1 },
+            { "track": 8,  "step": 14, "vel": 104, "tier": 1 },
+            { "track": 16, "step": 15, "vel": 98,  "tier": 1 }
+          ]
+        },
+        "peak": {
+          "density": 1.00,
+          "macroPreset": { "pocketAir": 0.88, "darkBite": 0.92 },
+          "steps": [
+            { "track": 1,  "step": 0,  "vel": 126, "tier": 1 },
+            { "track": 7,  "step": 1,  "vel": 82,  "tier": 1 },
+            { "track": 2,  "step": 2,  "vel": 110, "tier": 1 },
+            { "track": 8,  "step": 2,  "vel": 108, "tier": 1 },
+            { "track": 15, "step": 3,  "vel": 108, "tier": 1 },
+            { "track": 1,  "step": 4,  "vel": 124, "tier": 1 },
+            { "track": 4,  "step": 4,  "vel": 114, "tier": 1 },
+            { "track": 7,  "step": 5,  "vel": 82,  "tier": 1 },
+            { "track": 2,  "step": 6,  "vel": 110, "tier": 1 },
+            { "track": 8,  "step": 6,  "vel": 108, "tier": 1 },
+            { "track": 16, "step": 7,  "vel": 102, "tier": 1 },
+            { "track": 1,  "step": 8,  "vel": 126, "tier": 1 },
+            { "track": 7,  "step": 9,  "vel": 82,  "tier": 1 },
+            { "track": 2,  "step": 10, "vel": 110, "tier": 1 },
+            { "track": 8,  "step": 10, "vel": 108, "tier": 1 },
+            { "track": 15, "step": 11, "vel": 106, "tier": 1 },
+            { "track": 1,  "step": 12, "vel": 124, "tier": 1 },
+            { "track": 4,  "step": 12, "vel": 116, "tier": 1 },
+            { "track": 11, "step": 13, "vel": 94,  "tier": 1 },
+            { "track": 2,  "step": 14, "vel": 110, "tier": 1 },
+            { "track": 8,  "step": 14, "vel": 110, "tier": 1 },
+            { "track": 16, "step": 15, "vel": 106, "tier": 1 }
+          ]
+        }
+      },
+      "tensionMap": {
+        "ghost_fill":  { "track": 13, "quantize": "next_beat" },
+        "vacuum_2b":   { "action": "gate_silence", "beats": 2 },
+        "pitch_riser": { "track": 14, "quantize": "next_bar", "bars": 4, "noteStart": 48, "noteEnd": 60 },
+        "ratchet_arc": { "track": 13, "minRate": "1/16", "maxRate": "1/32", "useHardwareRetrig": true, "rampPitch": 7 }
+      }
+    }
+  ]
+}

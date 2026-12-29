@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DJS Orbital" />
+  <meta name="theme-color" content="#121417" />
+  <meta name="description" content="DJS-1000 Orbital Phrase & Macro Controller — CDJ-3000 Pro DJ Link Synced Touchscreen MIDI Phrase Arranger, 16-Channel Polyphonic DSP Macro Engine & Inessa Harmonic Follower." />
+  <title>DJS-1000 // Orbital Phrase &amp; Macro Controller</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles/orbital.css" />
+</head>
+<body>
+  <div id="chassis" class="chassis">
+    <!-- TOP TELEMETRY & SAFETY BAR -->
+    <header class="top-bar" aria-label="System Status and Queue">
+      <div class="top-left">
+        <div class="brand-lockup">
+          <h1 class="brand-title">DJS-1000 <span class="brand-sub">ORBITAL PHRASE CONTROLLER // V2</span></h1>
+        </div>
+        <div class="active-readout">
+          <span class="state-tag amber-tag">ACTIVE</span>
+          <span id="active-groove-label" class="groove-name amber-text">01 WAREHOUSE // DRIVE</span>
+        </div>
+        <div class="telemetry-pills">
+          <button id="btn-play-toggle" class="pill pill-interactive pill-amber" type="button" title="Toggle Clock Transport">
+            <span id="dot-clock" class="status-dot dot-on"></span>
+            <span id="label-clock-source">SIM CLOCK · PLAY</span>
+          </button>
+          <div class="pill pill-group" title="BPM & Bar 1 Resync">
+            <button id="btn-bpm-down" class="mini-step" type="button" aria-label="Decrease BPM">−</button>
+            <span id="pill-bpm" class="mono-val">128.0</span>
+            <button id="btn-bpm-up" class="mini-step" type="button" aria-label="Increase BPM">+</button>
+            <button id="btn-resync" class="mini-action" type="button" title="Snap to Phrase Start Bar">1:1</button>
+          </div>
+          <div class="pill pill-group" title="USB-B MIDI Phase Offset Trim">
+            <span class="pill-kicker">PHASE</span>
+            <button id="btn-phase-down" class="mini-step" type="button" aria-label="Earlier Phase">−</button>
+            <span id="pill-phase" class="mono-val">-4ms</span>
+            <button id="btn-phase-up" class="mini-step" type="button" aria-label="Later Phase">+</button>
+          </div>
+          <button id="btn-midi-port" class="pill pill-interactive" type="button" title="Connect / Cycle WebMIDI Output Port">
+            <span id="dot-midi" class="status-dot"></span>
+            <span id="label-midi-port">DJS-1000 MIDI</span>
+          </button>
+          <button id="btn-audio-monitor" class="pill pill-interactive pill-amber" type="button" title="iPad Away-From-Desk WebAudio Synth Monitor (Mute at DJ Booth)">
+            <span id="dot-audio" class="status-dot dot-on"></span>
+            <span id="label-audio-monitor">iPAD SYNTH: ON</span>
+          </button>
+          <div class="pill pill-group" title="Inessa BroadcastChannel Harmonic Sync Mode">
+            <button id="btn-harmonic-mode" class="mini-action amber-accent" type="button">INESSA: Cm9 [CHORD]</button>
+            <button id="btn-next-chord" class="mini-step" type="button" title="Audition Next Inessa Chord">♫</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <div class="queued-panel">
+          <div class="queued-readout">
+            <span class="state-tag cyan-tag">QUEUED</span>
+            <span id="queued-groove-label" class="groove-name cyan-text">02 ORGANIC // HEAVY</span>
+          </div>
+          <div class="countdown-row">
+            <span id="countdown-label" class="countdown-text">NEXT PHRASE IN 15B : 4B</span>
+            <span id="midi-wire-ticker" class="wire-ticker">CH 07 NOTE 48 VEL 084</span>
+          </div>
+        </div>
+
+        <button id="btn-arm-lead" class="arm-lead-switch" type="button" aria-pressed="false" title="Safety Gate required before queuing LEAD Full-Deck Takeover scenes">
+          <span class="arm-track"><span class="arm-thumb"></span></span>
+          <span class="arm-copy">
+            <span class="arm-title">ARM LEAD</span>
+            <span id="arm-status-text" class="arm-state">[LOCKED]</span>
+          </span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN 3-COLUMN CONSOLE STAGE -->
+    <main class="console-stage">
+      <!-- LEFT WING: BACK BANKS (SCENES 01-10) -->
+      <section class="bank-wing wing-back" aria-label="Back Accompaniment Banks">
+        <div class="wing-header">
+          <div>
+            <h2 class="wing-title">BACK BANKS</h2>
+            <p class="wing-sub">SCENES 01–05 · ACCOMPANIMENT POCKET</p>
+          </div>
+          <span class="wing-badge">1-TAP QUANT</span>
+        </div>
+        <div id="back-bank-list" class="bank-list"></div>
+      </section>
+
+      <!-- CENTER HERO: ORBITAL DIAL + POLYPHONIC MACRO ARCS + TENSION TRIGGERS -->
+      <section class="orbital-center" aria-label="Orbital Energy, Macro Arcs and Tension Triggers">
+        <div class="orbital-wrap">
+          <svg id="orbital-svg" class="orbital-svg" viewBox="0 0 680 560" role="group" aria-label="Orbital Dial">
+            <defs>
+              <filter id="amber-glow" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <filter id="cyan-glow" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Outer structural chassis rings -->
+            <circle cx="340" cy="246" r="222" class="ring-chassis-outer" />
+            <circle cx="340" cy="246" r="144" class="ring-chassis-inner" />
+            <circle cx="340" cy="246" r="105" class="ring-core-bezel" />
+
+            <!-- LEFT MACRO ARC: POCKET <-> AIR (CC 27/28/29) -->
+            <g id="macro-left-group" class="macro-arc-group">
+              <text x="92" y="54" class="macro-arc-title" text-anchor="middle">POCKET ↔ AIR</text>
+              <text id="label-pocket-val" x="92" y="72" class="macro-arc-readout amber-fill" text-anchor="middle">ENV 48%</text>
+              <path id="arc-left-track" class="macro-track-path" />
+              <path id="arc-left-fill" class="macro-fill-amber" />
+              <circle id="knob-left" r="11" class="macro-thumb-amber" />
+              <path id="arc-left-hit" class="macro-hit-zone" />
+            </g>
+
+            <!-- RIGHT MACRO ARC: DARK <-> BITE (CC 46-49 + CC 17) -->
+            <g id="macro-right-group" class="macro-arc-group">
+              <text x="588" y="54" class="macro-arc-title" text-anchor="middle">DARK ↔ BITE</text>
+              <text id="label-bite-val" x="588" y="72" class="macro-arc-readout amber-fill" text-anchor="middle">FX1 0.00</text>
+              <path id="arc-right-track" class="macro-track-path" />
+              <line id="arc-right-detent" class="macro-detent-tick" />
+              <path id="arc-right-fill" class="macro-fill-amber" />
+              <circle id="knob-right" r="11" class="macro-thumb-amber" />
+              <path id="arc-right-hit" class="macro-hit-zone" />
+            </g>
+
+            <!-- 4 CONCENTRIC ENERGY QUADRANTS (LIGHT, DRIVE, HEAVY, PEAK) -->
+            <g id="energy-quadrants"></g>
+
+            <!-- 16-SEGMENT RADIAL PHRASE BAR PROGRESS RING -->
+            <g id="radial-bar-segments"></g>
+
+            <!-- CORE X-Y VECTOR PAD (WARP x SWING) + BPM / BAR HUB -->
+            <g id="core-xy-pad" class="core-xy-pad">
+              <circle cx="340" cy="246" r="99" class="core-surface" />
+              <line x1="252" y1="246" x2="428" y2="246" class="core-grid-line" />
+              <line x1="340" y1="158" x2="340" y2="334" class="core-grid-line" />
+              <circle cx="340" cy="246" r="56" class="core-grid-circle" />
+
+              <!-- Live X-Y Vector Reticle -->
+              <circle id="xy-cursor-halo" cx="340" cy="228" r="14" class="xy-cursor-halo" />
+              <circle id="xy-cursor-dot" cx="340" cy="228" r="4.5" class="xy-cursor-dot" />
+
+              <!-- Center Readouts -->
+              <text id="hub-bpm" x="340" y="224" text-anchor="middle" class="hub-bpm-text">128.00</text>
+              <text x="340" y="241" text-anchor="middle" class="hub-unit-text">BPM · PRO DJ LINK</text>
+              <text id="hub-bar" x="340" y="266" text-anchor="middle" class="hub-bar-text">BAR 01 / 16</text>
+
+              <!-- 4 Beat Phase Pips -->
+              <g id="hub-beat-pips" transform="translate(313, 277)">
+                <rect x="0"  y="0" width="10" height="4" rx="2" class="beat-pip pip-active" />
+                <rect x="15" y="0" width="10" height="4" rx="2" class="beat-pip" />
+                <rect x="30" y="0" width="10" height="4" rx="2" class="beat-pip" />
+                <rect x="45" y="0" width="10" height="4" rx="2" class="beat-pip" />
+              </g>
+
+              <text id="hub-xy-label" x="340" y="304" text-anchor="middle" class="hub-xy-caption">WARP 18% · SWING 54%</text>
+            </g>
+
+            <!-- SPRING / LATCH pill on bottom edge of core -->
+            <g id="btn-macro-mode" class="svg-pill-btn" transform="translate(298, 314)">
+              <rect width="84" height="20" rx="10" class="svg-pill-bg" />
+              <text id="label-macro-mode" x="42" y="14" text-anchor="middle" class="svg-pill-text">[SPRING]</text>
+            </g>
+          </svg>
+
+          <!-- LOWER TENSION ARC (4 TACTILE MOMENTARY / QUANTIZED TRIGGERS) -->
+          <div class="tension-row" role="group" aria-label="Tension Modifiers">
+            <button id="btn-tension-ghost" class="tension-pad" type="button">
+              <span class="tension-name">GHOST FILL</span>
+              <span class="tension-meta">2B PICKUP · TRK 13</span>
+            </button>
+            <button id="btn-tension-vacuum" class="tension-pad" type="button">
+              <span class="tension-name">2B VACUUM</span>
+              <span class="tension-meta">HARD GATE SILENCE</span>
+            </button>
+            <button id="btn-tension-riser" class="tension-pad" type="button">
+              <span class="tension-name">PITCH RISER 4B</span>
+              <span id="meta-riser" class="tension-meta">NOTE 48 → 60 AUTO</span>
+            </button>
+            <button id="btn-tension-ratchet" class="tension-pad tension-ratchet" type="button">
+              <span class="tension-name">RATCHET 1/16 → 1/32</span>
+              <span id="meta-ratchet" class="tension-meta">HOLD &amp; SLIDE RIGHT</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT WING: LEAD TAKEOVER BANKS (SCENES 11-16, SAFETY GATED) -->
+      <section id="wing-lead-panel" class="bank-wing wing-lead is-locked" aria-label="Lead Full-Deck Takeover Banks">
+        <div class="wing-header">
+          <div>
+            <h2 class="wing-title">LEAD TAKEOVER</h2>
+            <p class="wing-sub">SCENES 11–15 · FULL KICK &amp; SUB STEMS</p>
+          </div>
+          <span id="lead-wing-badge" class="wing-badge badge-locked">LOCKED</span>
+        </div>
+        <div id="lead-bank-list" class="bank-list"></div>
+      </section>
+    </main>
+
+    <!-- BOTTOM PERFORMANCE STRIP: 16-BAR TOUCH PHRASE SPAN + 4 STEM MUTES + MUTATE + KILL -->
+    <footer class="bottom-strip" aria-label="Phrase Span, Stem Mutes and Live Controls">
+      <!-- 16-BAR INTERACTIVE PHRASE SPAN SELECTOR -->
+      <div class="phrase-strip-block">
+        <div class="strip-label-row">
+          <span class="strip-title">PHRASE SPAN <span id="phrase-span-readout" class="amber-text">[BAR 01–16 · 16B]</span></span>
+          <span class="strip-hint">1-TAP = 1→N · 2-FINGER / DRAG = LOOP SLICE</span>
+          <button id="btn-commit-policy" class="commit-pill" type="button" title="Toggle whether queued changes drop at end of Phrase or Next Bar">
+            COMMIT: <strong id="label-commit-policy">PHRASE</strong>
+          </button>
+        </div>
+        <div id="phrase-bar-strip" class="phrase-bar-strip" role="group" aria-label="16-Bar Phrase Selector"></div>
+      </div>
+
+      <!-- 4 FAT STEM GROUP MUTE PILLS (CC 18) + SLIDERS + ACTIONS -->
+      <div class="live-controls-block">
+        <div class="stem-mutes" role="group" aria-label="Stem Group Mutes">
+          <button class="stem-btn" data-stem="kick" type="button">KICK/SUB</button>
+          <button class="stem-btn" data-stem="perc" type="button">PERC</button>
+          <button class="stem-btn" data-stem="tops" type="button">TOPS</button>
+          <button class="stem-btn" data-stem="tonal" type="button">TONAL</button>
+        </div>
+
+        <div class="sliders-pair">
+          <label class="touch-slider-wrap" for="slider-density">
+            <span class="slider-head"><span>DENSITY</span><span id="val-density">72%</span></span>
+            <input id="slider-density" type="range" min="15" max="100" value="72" />
+          </label>
+          <label class="touch-slider-wrap" for="slider-velocity">
+            <span class="slider-head"><span>VEL CEILING</span><span id="val-velocity">114</span></span>
+            <input id="slider-velocity" type="range" min="50" max="127" value="114" />
+          </label>
+        </div>
+
+        <div class="action-buttons">
+          <button id="btn-mutate-next" class="btn-action btn-mutate" type="button">MUTATE NEXT</button>
+          <button id="btn-reset-macro" class="btn-action btn-reset" type="button">RESET MACRO</button>
+          <button id="btn-kill-all" class="btn-action btn-kill" type="button">KILL ALL</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
