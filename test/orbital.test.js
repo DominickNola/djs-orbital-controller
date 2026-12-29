@@ -148,3 +148,82 @@ test('Dual-port DjsMidiEngine sends CC 0 Scene Select, TB-03 CC 102 Slide, and u
   assert.ok(tbSent.some((b) => b[0] === 0xb1 && b[1] === 102 && b[2] === 0));
   assert.ok(tbSent.some((b) => b[0] === 0xb1 && b[1] === 123 && b[2] === 0));
 });
+
+test('Crate Receiver hot-loads custom Loopmasters crate, resets ARM LEAD, and preserves multi-bar barSpan & microOffset nuance', async () => {
+  const contract = await loadContract();
+  const sm = new OrbitalStateMachine(contract);
+  sm.setLeadArmed(true);
+
+  const customCrate = {
+    schemaVersion: '2.2',
+    crateName: 'LM Underground House',
+    banks: [
+      {
+        bankId: 'lm_house_01',
+        code: '01',
+        name: 'LM PERC POCKET',
+        role: 'back',
+        djsScene: 0,
+        swing: 0.59,
+        tracks: [
+          { track: 3, label: 'Wood Rim', group: 'perc', rootNote: 48 },
+          { track: 7, label: 'Shaker', group: 'tops', rootNote: 48 },
+          { track: 15, label: 'Fm Stab', group: 'tonal', rootNote: 43, voiceSlot: 0 }
+        ],
+        energies: {
+          drive: {
+            barSpan: 2,
+            steps: [
+              { track: 3, bar: 1, step: 4, microOffset: 0.18, vel: 96, tier: 1, gateMs: 92 },
+              { track: 7, bar: 2, step: 4, microOffset: -0.12, vel: 84, tier: 1 }
+            ]
+          }
+        }
+      }
+    ],
+    tb03: {
+      banks: [
+        {
+          bankId: 'lm_tb_01',
+          code: '01',
+          name: 'LM ACID POCKET',
+          role: 'back',
+          barSpan: 2,
+          steps: [
+            { bar: 1, step: 0, microOffset: 0.15, degree: 0, oct: 0, accent: true, slide: false, tier: 1 },
+            { bar: 2, step: 0, microOffset: -0.1, degree: 2, oct: 1, accent: false, slide: true, tier: 1 }
+          ]
+        }
+      ]
+    }
+  };
+
+  const res = sm.loadCrate(customCrate);
+  assert.equal(res.ok, true);
+  assert.equal(res.crateName, 'LM UNDERGROUND HOUSE');
+  assert.equal(sm.getSnapshot().leadArmed, false);
+  assert.equal(sm.getSnapshot().macros.swing, 0.59);
+
+  // Promote queued crate banks and verify Bar 1 vs Bar 2 barSpan + microOffset
+  sm.promoteQueued();
+
+  const bar1Djs = sm.computeStepEvents(4, 1, 1);
+  assert.equal(bar1Djs.length, 1);
+  assert.equal(bar1Djs[0].track, 3);
+  assert.equal(bar1Djs[0].microOffset, 0.18);
+  assert.equal(bar1Djs[0].durationMs, 92);
+
+  const bar2Djs = sm.computeStepEvents(4, 2, 5);
+  assert.equal(bar2Djs.length, 1);
+  assert.equal(bar2Djs[0].track, 7);
+  assert.equal(bar2Djs[0].microOffset, -0.12);
+
+  const bar1Tb = sm.computeTb03StepEvent(0, 1, 0, 120);
+  assert.equal(bar1Tb.microOffset, 0.15);
+  assert.equal(bar1Tb.accent, true);
+
+  const bar2Tb = sm.computeTb03StepEvent(0, 2, 4, 120);
+  assert.equal(bar2Tb.microOffset, -0.1);
+  assert.equal(bar2Tb.slide, true);
+});
+

@@ -49,6 +49,8 @@ export class OrbitalStateMachine {
     const firstTbBank = tbCfg.banks?.[0]?.bankId || 'tb_bubble_01';
 
     this.state = {
+      crateName: this.contract.crateName || 'FACTORY V2.2',
+      crateRevision: 1,
       viewDeck: 'djs', // 'djs' | 'tb03'
       active: {
         role: s.active.role || 'back',
@@ -152,6 +154,77 @@ export class OrbitalStateMachine {
 
   getSnapshot() {
     return this.state;
+  }
+
+  /**
+   * Hot-loads an external Crate JSON from the Loopmasters Crate Miner app
+   * (via File Picker, Drag & Drop, or BroadcastChannel('orbital-crate')).
+   * Always forces leadArmed = false and selects/queues a safe BACK bank first.
+   */
+  loadCrate(crateData) {
+    if (!crateData || typeof crateData !== 'object') {
+      return { ok: false, reason: 'INVALID_JSON' };
+    }
+    const hasDjs = Array.isArray(crateData.banks) && crateData.banks.length > 0;
+    const tbBanks = crateData.tb03?.banks || crateData.tb03Banks;
+    const hasTb = Array.isArray(tbBanks) && tbBanks.length > 0;
+    if (!hasDjs && !hasTb) {
+      return { ok: false, reason: 'NO_BANKS_IN_CRATE' };
+    }
+
+    const incoming = structuredClone(crateData);
+    this.state.leadArmed = false;
+
+    if (hasDjs) {
+      this.contract.banks = incoming.banks;
+      this.bankMap = new Map(this.contract.banks.map((b) => [b.bankId, b]));
+      const safeBack = this.contract.banks.find((b) => b.role === 'back') || this.contract.banks[0];
+      if (!this.bankMap.has(this.state.active.bankId)) {
+        this.state.active.bankId = safeBack.bankId;
+        this.state.active.role = safeBack.role;
+      }
+      this.state.queued = {
+        role: safeBack.role,
+        bankId: safeBack.bankId,
+        energy: this.state.active.energy,
+        phraseStartBar: this.state.active.phraseStartBar,
+        phraseEndBar: this.state.active.phraseEndBar,
+        commitAt: this.state.commitPolicy,
+        mutationIdx: 0
+      };
+      if (typeof safeBack.swing === 'number') {
+        this.state.homeMacros.swing = clamp(safeBack.swing, 0.5, 0.68);
+        this.state.macros.swing = this.state.homeMacros.swing;
+      }
+    }
+
+    if (hasTb) {
+      if (!this.contract.tb03) this.contract.tb03 = { midiChannel: 2, baseNote: 36, banks: [] };
+      this.contract.tb03.banks = tbBanks;
+      this.tb03BankMap = new Map(tbBanks.map((b) => [b.bankId, b]));
+      const safeTb = tbBanks.find((b) => b.role === 'back') || tbBanks[0];
+      if (!this.tb03BankMap.has(this.state.tb03.active.bankId)) {
+        this.state.tb03.active.bankId = safeTb.bankId;
+        this.state.tb03.active.role = safeTb.role;
+      }
+      this.state.tb03.queued = {
+        role: safeTb.role,
+        bankId: safeTb.bankId,
+        energy: this.state.tb03.active.energy,
+        commitAt: this.state.commitPolicy,
+        mutationIdx: 0
+      };
+    }
+
+    this.state.crateName = String(incoming.crateName || incoming.name || 'CUSTOM CRATE').slice(0, 28).toUpperCase();
+    this.state.crateRevision += 1;
+    this.emit();
+    return {
+      ok: true,
+      crateName: this.state.crateName,
+      djsBanks: hasDjs ? this.contract.banks.length : 0,
+      tb03Banks: hasTb ? tbBanks.length : 0
+    };
   }
 
   setViewDeck(deck) {
@@ -652,6 +725,7 @@ export class OrbitalStateMachine {
 
   /**
    * Computes all DJS-1000 scheduled Note events for a 16th-note step (0..15).
+   * Supports multi-bar patterns (barSpan + step.bar), sub-step microOffset (-0.45..+0.45), and gateMs.
    */
   computeStepEvents(stepInBar, phraseBar, absBeat) {
     const t = this.state.tension;
@@ -660,6 +734,9 @@ export class OrbitalStateMachine {
     const bank = this.getActiveBank();
     const energyBlock = bank.energies?.[this.state.active.energy];
     if (!energyBlock) return [];
+
+    const barSpan = Math.max(1, energyBlock.barSpan || bank.barSpan || 1);
+    const localBar = ((phraseBar - 1) % barSpan) + 1;
 
     const trackById = new Map(bank.tracks.map((tr) => [tr.track, tr]));
     const events = [];
@@ -670,6 +747,7 @@ export class OrbitalStateMachine {
 
     for (const s of energyBlock.steps) {
       if ((s.tier || 1) > maxTier) continue;
+      if (typeof s.bar === 'number' && s.bar !== localBar) continue;
       if (s.barMod && phraseBar % s.barMod !== 0) continue;
 
       const tr = trackById.get(s.track);
@@ -691,7 +769,8 @@ export class OrbitalStateMachine {
         group: tr.group,
         note: this.resolveMidiNote(tr, s.pitchOffset || 0),
         velocity: clamp(Math.min(s.vel, ceiling), 1, 127),
-        durationMs: tr.gateMode ? 110 : 85
+        microOffset: clamp(s.microOffset || 0, -0.45, 0.45),
+        durationMs: s.gateMs || (tr.gateMode ? 110 : 85)
       });
     }
 
@@ -706,6 +785,7 @@ export class OrbitalStateMachine {
           group: 'perc',
           note: this.resolveMidiNote(fillTrack, mut > 1 ? 2 : 0),
           velocity: clamp(Math.min(Math.round(ramp), ceiling), 1, 127),
+          microOffset: 0,
           durationMs: 65
         });
       }
@@ -724,6 +804,7 @@ export class OrbitalStateMachine {
           group: 'tonal',
           note,
           velocity: vel,
+          microOffset: 0,
           durationMs: 140
         });
       }
@@ -740,6 +821,7 @@ export class OrbitalStateMachine {
           group: 'perc',
           note: this.resolveMidiNote(ratTr, pitchUp),
           velocity: clamp(Math.min(Math.round(86 + t.ratchetIntensity * 38), ceiling), 1, 127),
+          microOffset: 0,
           durationMs: 45,
           subRetrigger32: t.ratchetIntensity >= 0.52
         });
@@ -751,7 +833,7 @@ export class OrbitalStateMachine {
 
   /**
    * Computes the monophonic Roland TB-03 MIDI step event (if any) for stepInBar (0..15).
-   * Velocity >= 100 triggers TB-03 hardware Accent ON; Slide triggers CC 102 + legato overlap.
+   * Supports multi-bar patterns (barSpan + step.bar), sub-step microOffset, Accent Vel >= 100, and Slide CC 102.
    */
   computeTb03StepEvent(stepInBar, phraseBar, absBeat, stepDurMs = 117) {
     if (!this.state.tb03.enabled) return null;
@@ -764,18 +846,21 @@ export class OrbitalStateMachine {
     const tbBank = this.getActiveTb03Bank();
     if (!tbBank) return null;
 
-    // Ratchet override on TB-03 when focused on TB-03 deck
     if (t.ratchetHeld && this.state.viewDeck === 'tb03') {
       const oct = t.ratchetIntensity > 0.65 ? 1 : 0;
       return {
         channel: this.tb03Channel,
         note: this.resolveTb03Note(0, oct),
-        velocity: 118, // Accent ON
+        velocity: 118,
         accent: true,
         slide: false,
+        microOffset: 0,
         durationMs: Math.max(35, stepDurMs * 0.55)
       };
     }
+
+    const barSpan = Math.max(1, tbBank.barSpan || 1);
+    const localBar = ((phraseBar - 1) % barSpan) + 1;
 
     const energy = this.state.tb03.active.energy;
     const energyTier = energy === 'light' ? 1 : energy === 'drive' ? 2 : 3;
@@ -786,6 +871,7 @@ export class OrbitalStateMachine {
     let matched = null;
     for (const s of tbBank.steps) {
       if ((s.tier || 1) > maxTier) continue;
+      if (typeof s.bar === 'number' && s.bar !== localBar) continue;
       let effStep = s.step;
       if (mut > 0 && s.step % 4 !== 0) {
         const shift = mut === 1 ? 1 : mut === 2 ? -1 : 2;
@@ -797,18 +883,17 @@ export class OrbitalStateMachine {
       }
     }
 
-    // If user tapped a manual ring pip ('accent' or 'slide') on an empty step, play root pulsing step!
     if (!matched && (mod === 'accent' || mod === 'slide')) {
-      matched = { step: stepInBar, degree: 0, oct: 0, accent: true, slide: mod === 'slide' };
+      matched = { step: stepInBar, degree: 0, oct: 0, accent: true, slide: mod === 'slide', microOffset: 0 };
     }
     if (!matched) return null;
 
-    const accent = mod === 'accent' || mod === 'slide' ? true : Boolean(matched.accent || energy === 'peak' && stepInBar % 4 === 2);
+    const accent =
+      mod === 'accent' || mod === 'slide' ? true : Boolean(matched.accent || (energy === 'peak' && stepInBar % 4 === 2));
     const slide = mod === 'slide' ? true : Boolean(matched.slide);
     let oct = matched.oct || 0;
     if (mut === 3 && stepInBar % 6 === 0) oct = clamp(oct + 1, -1, 1);
 
-    // 4-Bar Riser gently pushes TB-03 up an octave in final 2 bars
     if (t.riserEndBeat > t.riserStartBeat && absBeat >= t.riserStartBeat + 8 && absBeat < t.riserEndBeat) {
       oct = clamp(oct + 1, -1, 1);
     }
@@ -816,11 +901,11 @@ export class OrbitalStateMachine {
     return {
       channel: this.tb03Channel,
       note: this.resolveTb03Note(matched.degree || 0, oct),
-      velocity: accent ? 116 : 72, // Roland TB-03 spec: 100-127 = Accent ON, 1-99 = Accent OFF
+      velocity: accent ? 116 : 72,
       accent,
       slide,
-      // Slide steps overlap past next 16th attack (+22ms) for authentic TB-03 legato slide
-      durationMs: slide ? stepDurMs + 22 : Math.max(40, stepDurMs * 0.62)
+      microOffset: clamp(matched.microOffset || 0, -0.45, 0.45),
+      durationMs: slide ? stepDurMs + 22 : matched.gateMs || Math.max(40, stepDurMs * 0.62)
     };
   }
 

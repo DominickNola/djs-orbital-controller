@@ -104,14 +104,16 @@ async function boot() {
     },
 
     onStep({ stepInBar, phraseBar, absBeat, targetPerfMs, stepDurMs }) {
-      // 1. Fire 16-Channel DJS-1000 Phrase Events
+      // 1. Fire 16-Channel DJS-1000 Phrase Events (with Loopmasters sub-step microOffset nuance)
       const djsEvents = sm.computeStepEvents(stepInBar, phraseBar, absBeat);
       for (const ev of djsEvents) {
+        const microMs = (ev.microOffset || 0) * stepDurMs;
+        const onPerfMs = targetPerfMs + microMs;
         midi.sendNote({
           channel: ev.channel,
           note: ev.note,
           velocity: ev.velocity,
-          onPerfMs: targetPerfMs,
+          onPerfMs,
           durationMs: ev.durationMs
         });
 
@@ -120,7 +122,7 @@ async function boot() {
             channel: ev.channel,
             note: ev.note,
             velocity: Math.min(127, ev.velocity + 6),
-            onPerfMs: targetPerfMs + stepDurMs * 0.5,
+            onPerfMs: onPerfMs + stepDurMs * 0.5,
             durationMs: 32
           });
         }
@@ -129,12 +131,13 @@ async function boot() {
       // 2. Fire Monophonic Roland TB-03 Acid Event (in sub-ms lockstep on same clock!)
       const tbEv = sm.computeTb03StepEvent(stepInBar, phraseBar, absBeat, stepDurMs);
       if (tbEv) {
+        const tbMicroMs = (tbEv.microOffset || 0) * stepDurMs;
         midi.sendTb03Step({
           channel: tbEv.channel,
           note: tbEv.note,
           velocity: tbEv.velocity,
           slide: tbEv.slide,
-          onPerfMs: targetPerfMs,
+          onPerfMs: targetPerfMs + tbMicroMs,
           durationMs: tbEv.durationMs
         });
       }
@@ -169,6 +172,30 @@ async function boot() {
         }
       };
       inessaCh.postMessage({ kind: 'REQUEST_STATE' });
+    } catch {}
+  }
+
+  // Listen passively to Companion Loopmasters Crate Miner App ('orbital-crate')
+  let crateBus = null;
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      crateBus = new BroadcastChannel('orbital-crate');
+      crateBus.onmessage = (ev) => {
+        const msg = ev.data;
+        if (msg?.kind === 'PING_ORBITAL') {
+          document.getElementById('dot-crate-bus').className = 'status-dot dot-green';
+          crateBus.postMessage({
+            kind: 'ORBITAL_READY',
+            schemaVersion: '2.2',
+            activeCrate: sm.getSnapshot().crateName
+          });
+        } else if (msg?.kind === 'LOAD_CRATE' && msg.crate) {
+          const res = sm.loadCrate(msg.crate);
+          document.getElementById('dot-crate-bus').className = res.ok ? 'status-dot dot-green' : 'status-dot';
+          crateBus.postMessage({ kind: 'CRATE_LOADED', ...res });
+        }
+      };
+      crateBus.postMessage({ kind: 'ORBITAL_READY', schemaVersion: '2.2', activeCrate: sm.getSnapshot().crateName });
     } catch {}
   }
 
@@ -363,19 +390,21 @@ async function boot() {
     sm.setMacroMode(cur === 'spring' ? 'latch' : 'spring');
   });
 
-  // ==================== LEFT & RIGHT BANK WINGS (DYNAMIC PER DECK) ====================
+  // ==================== LEFT & RIGHT BANK WINGS (DYNAMIC PER DECK & CRATE) ====================
   const backListEl = document.getElementById('back-bank-list');
   const leadListEl = document.getElementById('lead-bank-list');
   let renderedDeck = null;
+  let renderedRevision = -1;
   const bankButtons = new Map();
 
-  function rebuildWingButtons(deck) {
+  function rebuildWingButtons(deck, revision) {
     renderedDeck = deck;
+    renderedRevision = revision;
     backListEl.innerHTML = '';
     leadListEl.innerHTML = '';
     bankButtons.clear();
 
-    const list = deck === 'tb03' ? contract.tb03?.banks || [] : contract.banks;
+    const list = deck === 'tb03' ? sm.contract.tb03?.banks || [] : sm.contract.banks;
     document.getElementById('wing-back-title').textContent = deck === 'tb03' ? 'BACK ACID' : 'BACK BANKS';
     document.getElementById('wing-back-sub').textContent =
       deck === 'tb03' ? 'PATTERNS 01–05 · TUCKED POCKET' : 'SCENES 01–05 · ACCOMPANIMENT POCKET';
@@ -387,13 +416,14 @@ async function boot() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'bank-pad';
-      const tag = deck === 'tb03' ? `303 #${bank.code}` : `SCENE ${String(bank.djsScene + 1).padStart(2, '0')}`;
+      const code = bank.code || String((bank.djsScene ?? 0) + 1).padStart(2, '0');
+      const tag = deck === 'tb03' ? `303 #${code}` : `SCENE ${String((bank.djsScene ?? 0) + 1).padStart(2, '0')}`;
       btn.innerHTML = `
         <span class="bank-pad-top">
           <span>${tag}</span>
           <span>${bank.role.toUpperCase()}</span>
         </span>
-        <span class="bank-pad-name">${bank.code} ${bank.name}</span>
+        <span class="bank-pad-name">${code} ${bank.name}</span>
         <span class="bank-pad-sub">${bank.subtitle || ''}</span>
       `;
       btn.addEventListener('pointerdown', (ev) => {
@@ -639,6 +669,34 @@ async function boot() {
     sm.applyInessaHarmony(INESSA_DEMO_CHORDS[demoChordIdx]);
   });
 
+  // Crate File Picker & Drag-and-Drop JSON Receiver
+  const inputCrateFile = document.getElementById('input-crate-file');
+  async function ingestCrateFile(file) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      sm.loadCrate(parsed);
+    } catch {}
+  }
+
+  document.getElementById('btn-load-crate').addEventListener('click', () => {
+    inputCrateFile.value = '';
+    inputCrateFile.click();
+  });
+  inputCrateFile.addEventListener('change', () => ingestCrateFile(inputCrateFile.files?.[0]));
+
+  window.addEventListener('dragover', (ev) => {
+    ev.preventDefault();
+    chassisEl.classList.add('is-drop-target');
+  });
+  window.addEventListener('dragleave', () => chassisEl.classList.remove('is-drop-target'));
+  window.addEventListener('drop', (ev) => {
+    ev.preventDefault();
+    chassisEl.classList.remove('is-drop-target');
+    ingestCrateFile(ev.dataTransfer?.files?.[0]);
+  });
+
   // ==================== REACTIVE RENDER LOOP ====================
   function renderState() {
     const snap = sm.getSnapshot();
@@ -649,9 +707,10 @@ async function boot() {
     tabDjs.setAttribute('aria-selected', String(!isTb));
     tabTb03.classList.toggle('is-selected', isTb);
     tabTb03.setAttribute('aria-selected', String(isTb));
+    document.getElementById('label-crate-name').textContent = `CRATE: ${snap.crateName}`;
 
-    if (renderedDeck !== snap.viewDeck) {
-      rebuildWingButtons(snap.viewDeck);
+    if (renderedDeck !== snap.viewDeck || renderedRevision !== snap.crateRevision) {
+      rebuildWingButtons(snap.viewDeck, snap.crateRevision);
     }
 
     // Push deduplicated CCs to both DJS-1000 and TB-03
@@ -920,6 +979,7 @@ async function boot() {
   // Deterministic AI + Human Parity Contract API
   window.ORBITAL_API = {
     getState: () => structuredClone(sm.getSnapshot()),
+    loadCrate: (crateObj) => sm.loadCrate(crateObj),
     setViewDeck: (deck) => sm.setViewDeck(deck),
     setLeadArmed: (armed) => sm.setLeadArmed(armed),
     queueBank: (bankId, opts) => sm.queueBank(bankId, opts),

@@ -20,7 +20,7 @@
     <header class="top-bar" aria-label="System Status, Deck Switcher and Queue">
       <div class="top-left">
         <div class="brand-row">
-          <h1 class="brand-title">ORBITAL <span class="brand-sub">PHRASE &amp; MACRO CONSOLE // V2.1</span></h1>
+          <h1 class="brand-title">ORBITAL <span class="brand-sub">PHRASE &amp; MACRO CONSOLE // V2.2</span></h1>
           <div class="deck-switcher" role="tablist" aria-label="Hardware Deck View">
             <button id="tab-deck-djs" class="deck-tab is-selected" role="tab" aria-selected="true" type="button">DJS-1000</button>
             <button id="tab-deck-tb03" class="deck-tab" role="tab" aria-selected="false" type="button">TB-03 ACID</button>
@@ -32,6 +32,11 @@
           <button id="btn-tb03-couple" class="pill pill-interactive" type="button" title="Couple DJS DARK<->BITE Arc to TB-03 Cutoff & Overdrive">
             <span id="label-tb03-couple">COUPLE: OFF</span>
           </button>
+          <button id="btn-load-crate" class="pill pill-interactive" type="button" title="Load or Drop Mined Loopmasters Crate (.orbital.json)">
+            <span id="dot-crate-bus" class="status-dot dot-on"></span>
+            <span id="label-crate-name">CRATE: FACTORY V2.2</span>
+          </button>
+          <input id="input-crate-file" type="file" accept=".json,application/json" hidden />
         </div>
 
         <div class="active-readout">
@@ -169,21 +174,21 @@
               <circle id="xy-cursor-halo" cx="340" cy="228" r="14" class="xy-cursor-halo" />
               <circle id="xy-cursor-dot" cx="340" cy="228" r="4.5" class="xy-cursor-dot" />
 
-              <text id="hub-bpm" x="340" y="224" text-anchor="middle" class="hub-bpm-text">128.00</text>
-              <text id="hub-subtitle" x="340" y="241" text-anchor="middle" class="hub-unit-text">BPM · DJS-1000 DECK</text>
-              <text id="hub-bar" x="340" y="266" text-anchor="middle" class="hub-bar-text">BAR 01 / 16</text>
+              <text id="hub-bpm" x="340" y="218" text-anchor="middle" class="hub-bpm-text">128.00</text>
+              <text id="hub-subtitle" x="340" y="235" text-anchor="middle" class="hub-unit-text">BPM · DJS-1000 DECK</text>
+              <text id="hub-bar" x="340" y="259" text-anchor="middle" class="hub-bar-text">BAR 01 / 16</text>
 
-              <g id="hub-beat-pips" transform="translate(313, 277)">
+              <g id="hub-beat-pips" transform="translate(313, 269)">
                 <rect x="0"  y="0" width="10" height="4" rx="2" class="beat-pip pip-active" />
                 <rect x="15" y="0" width="10" height="4" rx="2" class="beat-pip" />
                 <rect x="30" y="0" width="10" height="4" rx="2" class="beat-pip" />
                 <rect x="45" y="0" width="10" height="4" rx="2" class="beat-pip" />
               </g>
 
-              <text id="hub-xy-label" x="340" y="304" text-anchor="middle" class="hub-xy-caption">WARP 18% · SWING 54%</text>
+              <text id="hub-xy-label" x="340" y="293" text-anchor="middle" class="hub-xy-caption">WARP 18% · SWING 54%</text>
             </g>
 
-            <g id="btn-macro-mode" class="svg-pill-btn" transform="translate(298, 314)">
+            <g id="btn-macro-mode" class="svg-pill-btn" transform="translate(298, 307)">
               <rect width="84" height="20" rx="10" class="svg-pill-bg" />
               <text id="label-macro-mode" x="42" y="14" text-anchor="middle" class="svg-pill-text">[SPRING]</text>
             </g>

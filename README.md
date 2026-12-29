@@ -1,4 +1,4 @@
-# DJS-1000 + TB-03 ORBITAL PHRASE CONTROLLER `// V2.1`
+# DJS-1000 + TB-03 ORBITAL PHRASE CONTROLLER `// V2.2`
 
 Lean, zero-audio-bloat, single-screen dark-mode touchscreen MIDI console (`index.html` + `banks.json`) that drives a **Pioneer DJS-1000** and a **Roland Boutique TB-03** in sub-millisecond lockstep from **CDJ-3000 Pro DJ Link** telemetry and **Inessa** harmony.
 
@@ -22,6 +22,9 @@ Lean, zero-audio-bloat, single-screen dark-mode touchscreen MIDI console (`index
    - **Full CC Macro Sculpting:** Core X-Y **`CUTOFF (CC 74)` × `RESONANCE (CC 71)`**, Left Arc **`RUBBER ↔ SCREAM`** (`CC 12 Env Mod` + `CC 16 Accent` + `CC 17 Overdrive`), Right Arc **`TIGHT ↔ DUB ECHO`** (`CC 75 Decay` + `CC 18/19 Delay`), plus **16-Step Radial Ring Pips** (tap any segment on the ring to cycle `DEFAULT → ACCENT → SLIDE → MUTE`).
 5. **16-Bar Multi-Touch Phrase Span (`BAR 01–16`) & Inessa Harmonic Sync:**
    - Single-tap `N` for `01 → N` length; 2-finger chord or drag `[A .. B]` to trap turnaround loops; passive `BroadcastChannel('inessa-state')` listener keeps both DJS tonal stabs and TB-03 acid riffs locked to Inessa's live chord voicing.
+6. **External Crate Receiver & Loopmasters Sub-Step Nuance (`v2.2`):**
+   - Hot-loads external `<name>.orbital.json` crates via the **`CRATE`** header button, browser drag-and-drop, or live `BroadcastChannel('orbital-crate')` push from the standalone **Loopmasters Crate Miner** app—preserving multi-bar `barSpan` phrases and sub-step `microOffset` pocket timing (`-0.45 .. +0.45` 16th) while automatically locking `ARM LEAD` off.
+   - Companion app contract & extraction spec: [`CRATE_MINER_HANDOFF.md`](./CRATE_MINER_HANDOFF.md).
 
 ---
 
